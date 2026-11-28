@@ -105,6 +105,7 @@ bubblewrap): the installer, the `.deb`, the quick start and `approve` through a 
 `examples/hello-skill` is a tiny skill that passes the scanner, so the whole flow runs without an override:
 
 ```sh
+skigard init                                                           # create the home; also installs the bundled `skigard` skill that teaches your agents this CLI
 skigard detect                                                         # which agent harnesses are on this machine?
 skigard add github:ambierhq/skigard/examples/hello-skill               # fetch, scan, score 10/10, and install (auto mode, threshold 7)
 skigard verify                                                         # CI-friendly: lock vs store vs installs
@@ -126,6 +127,8 @@ What a block looks like: this repository's own `skills/review-skill` talks *abou
 skigard add github:ambierhq/skigard/skills/review-skill
 skigard approve review-skill --override --reason "reviewed by hand: it only describes risks"
 ```
+
+`init` on a new home also installs a `skigard` skill that teaches your agents how to add, create, review, fork and update skills, and which steps stay yours. It goes through the same scan, score and threshold as any `add`, skips the model review, and can be skipped with `init --no-skills`. See [The bundled skigard skill](docs/bundled-skill.md).
 
 Large skills can produce hundreds of findings; read the verdict and the counts first, then the files. A step-by-step version is in
 [Getting started](docs/getting-started.md); changing a skill you approved is covered in [Customizing a skill](docs/customizing-skills.md).
@@ -181,7 +184,7 @@ Per run, `add` takes `--mode`, `--threshold`, `--review`, `--quarantine-only` an
 
 | Command | What it does |
 |---|---|
-| `init [--git]`, `detect [--all]` | create the home; list harnesses (`installed`, `configured`, `absent`) |
+| `init [--git] [--no-skills]`, `detect [--all]` | create the home and, on a new one, install the [bundled `skigard` skill](docs/bundled-skill.md) through the normal add pipeline (`--no-skills` skips it); list harnesses (`installed`, `configured`, `absent`) |
 | `add SOURCE [--skill N \| --all] [--mode M] [--threshold N] [--review] [--force-install] [--quarantine-only]` | fetch, scan, score and (per mode) install; `--quarantine-only` stops after the scan. `SOURCE`: `github:owner/repo[/path][@ref]`, `owner/repo`, a github.com URL, or a local path (recorded as `source = "local"` with no path: an original with no upstream) |
 | `scan NAME\|PATH [--format text\|json\|sarif] [--fail-on LEVEL] [--plain] [--all]` | deterministic scan; repeated low findings are folded into one line with a count (every medium and above is listed), coloured on a terminal; `--all` lists every finding, `--json` is always complete |
 | `review NAME [--harness ID \| --manual]` | advisory agent review ([how it works](docs/review.md)) |

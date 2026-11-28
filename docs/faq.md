@@ -19,6 +19,10 @@ and inside one `--mode` and `--threshold` can only be stricter than your stored 
 What a detected agent *can* do is run `skigard add` in `auto` mode, which installs skills that score at or above your threshold and have no hard stop. That is by design and is recorded as `mode = "auto"` in the lock.
 To stop it, set the mode to `strict` (an agent's `add` then stays in quarantine); to detect it, run `skigard verify --require-human`. See the [threat model](threat-model.md).
 
+## What does `skigard init` install?
+
+On a new home it installs one skill, `skigard`, that teaches your agents how to use skigard. It goes through the normal scan, score and threshold, the review is skipped (nothing is sent to a model provider), and in `strict` mode it waits for your `approve`. Skip it with `skigard init --no-skills`. See [the bundled skill](bundled-skill.md).
+
 ## Does it phone home?
 
 No. There is no telemetry and no update check. skigard talks to GitHub (`api.github.com`, `codeload.github.com`, `github.com`) only when you `add` or `update` a GitHub

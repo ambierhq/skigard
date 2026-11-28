@@ -45,7 +45,7 @@ var commands []command
 
 func init() {
 	commands = []command{
-		{"init", "[--git]", "create the skigard home directory", cmdInit},
+		{"init", "[--git] [--no-skills]", "create the skigard home directory and install the bundled skigard skill", cmdInit},
 		{"detect", "[--all]", "list agent harnesses found on this machine", cmdDetect},
 		{"add", "SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--review] [--force-install] [--quarantine-only]", "fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan", cmdAdd},
 		{"scan", "NAME|PATH [--format text|json|sarif]", "scan a skill", cmdScan},

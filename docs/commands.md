@@ -23,7 +23,7 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 
 ## Commands
 
-- [`init`](#skigard-init): create the skigard home directory
+- [`init`](#skigard-init): create the skigard home directory and install the bundled skigard skill
 - [`detect`](#skigard-detect): list agent harnesses found on this machine
 - [`add`](#skigard-add): fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan
 - [`scan`](#skigard-scan): scan a skill
@@ -59,15 +59,16 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 
 ## skigard init
 
-Create the skigard home directory.
+Create the skigard home directory and install the bundled skigard skill.
 
 ```
-skigard init [--git]
+skigard init [--git] [--no-skills]
 ```
 
 | Flag | Description |
 |---|---|
 | `--git` | also run git init in the home |
+| `--no-skills` | do not install the bundled skigard skill into a new home |
 
 ## skigard detect
 
