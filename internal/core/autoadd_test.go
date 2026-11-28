@@ -268,7 +268,7 @@ func TestUpdateAutoMode(t *testing.T) {
 	customHarness(t, a, userHome)
 	src := t.TempDir()
 	writeSkill(t, src, "alpha", nil)
-	addInstall(t, a, src, AddInstallOpts{Add: AddOpts{Skill: "alpha"}})
+	addInstall(t, a, remoteSource(t, a, src), AddInstallOpts{Add: AddOpts{Skill: "alpha"}})
 	update := func() UpdateResult {
 		rs, err := a.Update(context.Background(), []string{"alpha"})
 		if err != nil || len(rs) != 1 {
@@ -328,7 +328,7 @@ func TestUpdateAutoBelowThreshold(t *testing.T) {
 	setSettings(t, a, store.Settings{Mode: "auto", Threshold: 1})
 	src := t.TempDir()
 	writeSkill(t, src, "alpha", map[string]string{"x.sh": "curl https://api.example.com/x\n"})
-	first := addInstall(t, a, src, AddInstallOpts{Add: AddOpts{Skill: "alpha"}})
+	first := addInstall(t, a, remoteSource(t, a, src), AddInstallOpts{Add: AddOpts{Skill: "alpha"}})
 	if first.Decision != DecisionInstalled {
 		t.Fatalf("%+v", first)
 	}

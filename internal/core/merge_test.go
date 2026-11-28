@@ -28,7 +28,7 @@ func forkScenario(t *testing.T) *App {
 	setSettings(t, a, store.Settings{Mode: "strict"})
 	src := t.TempDir()
 	d := writeSkill(t, src, "alpha", map[string]string{"notes.md": notesBase, "gone.md": "g\n"})
-	addLocal(t, a, src, AddOpts{Skill: "alpha"})
+	addLocal(t, a, remoteSource(t, a, src), AddOpts{Skill: "alpha"})
 	if _, err := a.Approve("alpha", ApproveOpts{Confirm: yes, Override: true, Reason: "test"}); err != nil {
 		t.Fatal(err)
 	}

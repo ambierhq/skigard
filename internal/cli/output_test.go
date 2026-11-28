@@ -15,8 +15,16 @@ import (
 	"github.com/ambierhq/skigard/internal/util"
 )
 
-// autoApproved returns a home with "demo" auto-approved from a local source.
+// autoApproved returns a home with "demo" auto-approved from a local source (an original
+// with no upstream).
 func autoApproved(t *testing.T) (home, src string) {
+	t.Helper()
+	return autoApprovedFrom(t, false)
+}
+
+// autoApprovedFrom is autoApproved; with remote the source directory is served as a GitHub
+// repository, so `update` sees its changes and an edit of the skill is a fork.
+func autoApprovedFrom(t *testing.T, remote bool) (home, src string) {
 	t.Helper()
 	t.Setenv("NO_COLOR", "1")
 	home = filepath.Join(t.TempDir(), "h")
@@ -34,7 +42,11 @@ func autoApproved(t *testing.T) (home, src string) {
 	}
 	addHarness(t, home)
 	src = mkSkill(t, "hello\n")
-	if code, out, errs := run(t, home, "add", src, "--skill", "demo", "--to", "mine"); code != 0 {
+	from := src
+	if remote {
+		from = serveRemote(t, src)
+	}
+	if code, out, errs := run(t, home, "add", from, "--skill", "demo", "--to", "mine"); code != 0 {
 		t.Fatalf("add: %s %s", out, errs)
 	}
 	return home, src
@@ -103,7 +115,11 @@ func TestAdoptOutputStyle(t *testing.T) {
 }
 
 func TestUpdateOutputStyle(t *testing.T) {
-	home, src := autoApproved(t)
+	lhome, _ := autoApproved(t)
+	if code, out, errs := run(t, lhome, "update"); code != 0 || errs != "" || out != "demo: local skill, no upstream; change it with `skigard edit demo` + `skigard adopt demo`, or `skigard add PATH --force`\n" {
+		t.Errorf("local: %d %q %q", code, out, errs)
+	}
+	home, src := autoApprovedFrom(t, true)
 	if _, out, _ := run(t, home, "update"); !strings.Contains(out, "demo: up to date\n") {
 		t.Errorf("up to date: %q", out)
 	}
@@ -113,8 +129,8 @@ func TestUpdateOutputStyle(t *testing.T) {
 	if !strings.Contains(out, "\nsafety score: 10/10 (higher is safer; ok; threshold 7)\n  - no findings\n\n✔ approved automatically (recorded in the lock as mode = auto)\n\n") {
 		t.Errorf("auto: %s", out)
 	}
-	if strings.Contains(out, "new commit:") {
-		t.Errorf("empty commit printed: %s", out)
+	if !strings.Contains(out, "  new commit: 1111111111111111111111111111111111111111\n") {
+		t.Errorf("commit not printed: %s", out)
 	}
 	// local edits plus upstream change: held in quarantine with a next block
 	appendTo(t, filepath.Join(home, "skills", "demo", "SKILL.md"), "mine\n")
@@ -209,7 +225,7 @@ func TestEditOutputStyleAndWorkflow(t *testing.T) {
 }
 
 func TestInPlaceAdoptDiffSaysWhatItCompares(t *testing.T) {
-	home, _ := autoApproved(t)
+	home, _ := autoApprovedFrom(t, true)
 	setMode(t, home, store.ModeStrict, 0)
 	appendTo(t, filepath.Join(home, "skills", "demo", "SKILL.md"), "mine\n")
 	run(t, home, "adopt", "demo")
@@ -303,7 +319,8 @@ func TestAdoptAutoApprovedOutput(t *testing.T) {
 	if _, lout, _ := run(t, home, "list"); strings.Contains(lout, "quarantined") {
 		t.Errorf("still quarantined: %s", lout)
 	}
-	// verify --require-human flags the automatic approval; the fork baseline is kept.
+	// verify --require-human flags the automatic approval. A local original is not a fork:
+	// no upstream baseline is recorded.
 	if code, vout, verr := run(t, home, "verify", "--require-human"); code == 0 || !strings.Contains(vout+verr, "auto") {
 		t.Errorf("require-human: %d %s %s", code, vout, verr)
 	}
@@ -312,6 +329,20 @@ func TestAdoptAutoApprovedOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, _ := ls.Get("demo")
+	if e.Approval.Mode != store.ApprovalAuto || e.UpstreamHash != "" || e.Source != store.SourceLocal || e.Location != "" {
+		t.Errorf("lock: %+v", e)
+	}
+	// An edit of a GitHub skill keeps its fork baseline.
+	home, _ = autoApprovedFrom(t, true)
+	appendTo(t, filepath.Join(home, "skills", "demo", "SKILL.md"), "mine\n")
+	if code, _, errs := run(t, home, "adopt", "demo"); code != 0 {
+		t.Fatalf("%d %q", code, errs)
+	}
+	ls, err = store.LoadLock(store.Home{Root: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ = ls.Get("demo")
 	if e.Approval.Mode != store.ApprovalAuto || e.UpstreamHash == "" || e.UpstreamHash == e.ContentHash {
 		t.Errorf("lock: %+v", e)
 	}
@@ -343,7 +374,7 @@ func TestAdoptJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(jout), &m); err != nil || errs != "" {
 		t.Fatalf("%v %q %s", err, errs, jout)
 	}
-	if m["decision"] != "adopted" || m["mode"] != "auto" || m["reasons"] == nil || m["score"] == nil || m["upstream_hash"] == "" {
+	if m["decision"] != "adopted" || m["mode"] != "auto" || m["reasons"] == nil || m["score"] == nil || m["upstream_hash"] != "" {
 		t.Errorf("%v", m)
 	}
 	// unchanged (nothing to adopt now): in strict mode a staged edit reports its decision.

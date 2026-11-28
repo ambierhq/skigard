@@ -890,6 +890,46 @@ func cmdReject(c *ctx, args []string) error {
 	return nil
 }
 
+func cmdRename(c *ctx, args []string) error {
+	fs := c.flags("rename")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 2 {
+		return util.Errf("usage: skigard rename OLD NEW")
+	}
+	if err := c.open(); err != nil {
+		return err
+	}
+	res, err := c.app.Rename(pos[0], pos[1])
+	if err != nil {
+		return err
+	}
+	if c.json {
+		return c.printJSON(res)
+	}
+	st := c.style(false)
+	c.printf("%s renamed %q to %q %s\n", st.Green("✔"), res.Old, res.New, st.Dim("(same content hash and approval; nothing was re-scanned or re-approved)"))
+	for _, in := range res.Installs {
+		verb := "moved"
+		if !in.Moved {
+			verb = "record updated"
+		}
+		c.printf("  %s %s: %s -> %s\n", in.Mode, verb, util.Clean(in.From), util.Clean(in.To))
+	}
+	if len(res.Plugins) > 0 {
+		c.printf("  plugins: %s\n", strings.Join(res.Plugins, ", "))
+	}
+	for _, w := range res.Warnings {
+		fmt.Fprintf(c.errw, "%s %s\n", st.Yellow("warning:"), util.Clean(w))
+	}
+	if res.SkillName != "" {
+		c.printf("note: SKILL.md still says name: %s, so agents see it under that name; to change it run `skigard edit %s`, edit the frontmatter, then `skigard adopt %s`\n", util.Clean(res.SkillName), res.New, res.New)
+	}
+	return nil
+}
+
 func cmdUpdate(c *ctx, args []string) error {
 	fs := c.flags("update")
 	pos, err := parse(fs, args)

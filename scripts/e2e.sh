@@ -114,6 +114,25 @@ out=$("$BIN" adopt good --home "$AUTO_HOME" --mode strict 2>&1) || fail "strict 
 grep -q "more prose" "$AUTO_HOME/skills/good/SKILL.md" && fail "strict adopt approved"
 "$BIN" reject good --home "$AUTO_HOME" >/dev/null
 
+# 6c. rename moves the approved skill and its live install, keeps the approval, and is refused in an agent
+out=$(PI_CODING_AGENT=1 "$BIN" rename good fine --home "$AUTO_HOME" 2>&1 || true)
+[[ "$out" == *"refusing to rename"* ]] || fail "agent rename not refused: $out"
+out=$(PI_CODING_AGENT=1 bash -c "env -u PI_CODING_AGENT '$BIN' rename good fine --home '$AUTO_HOME'; echo" 2>&1)
+[[ "$out" == *"refusing to rename"* && "$out" != *PI_CODING_AGENT* ]] || fail "ancestor rename not refused: $out"
+trust() { grep -E '^ *(content_hash|exec_hash|upstream_hash|by|at|mode|score|threshold) =' "$AUTO_HOME/skigard.lock"; }
+before=$(trust)
+out=$(python3 scripts/detach.py "$BIN" rename good fine --home "$AUTO_HOME")
+[[ "$out" == *'renamed "good" to "fine"'* && "$out" == *"name: good"* ]] || fail "rename: $out"
+[ "$(readlink "$W/fake2/skills/fine")" = "$AUTO_HOME/skills/fine" ] || fail "install link not moved"
+[ -e "$W/fake2/skills/good" ] && fail "old install link left behind"
+[ -e "$AUTO_HOME/skills/good" ] && fail "skills/good left behind"
+[[ ! -w "$AUTO_HOME/skills/fine/SKILL.md" ]] || fail "renamed skill should stay read-only"
+[ "$(trust)" = "$before" ] || fail "rename changed trust state"
+"$BIN" verify --home "$AUTO_HOME" >/dev/null || fail "verify after rename"
+out=$(python3 scripts/detach.py "$BIN" rename fine good --home "$AUTO_HOME")
+[[ "$out" == *'renamed "fine" to "good"'* ]] || fail "rename back: $out"
+"$BIN" verify --home "$AUTO_HOME" >/dev/null || fail "verify after rename back"
+
 # 7. strict mode on a real pty: the human confirms (or cancels) inside add; an agent stays in quarantine
 STRICT_HOME="$W/strict"
 "$BIN" init --home "$STRICT_HOME" >/dev/null

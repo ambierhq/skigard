@@ -367,14 +367,6 @@ func TestBaselineRemovedByReject(t *testing.T) {
 	}
 }
 
-func TestInPlaceAdoptLocalSourceRebuildsFromPath(t *testing.T) {
-	a, _ := approvedStrict(t)
-	editLocal(t, a, "mine\n")
-	if q, err := a.Adopt(context.Background(), "alpha"); err != nil || q.BaselineWarning != "" || !isDir(a.Home.BasePath("alpha")) {
-		t.Fatalf("%+v %v", q, err)
-	}
-}
-
 // ---- read-only approved skills ----------------------------------------------
 
 func assertReadOnly(t *testing.T, dir string) {

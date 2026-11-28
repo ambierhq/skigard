@@ -221,7 +221,7 @@ func TestUpdateFlow(t *testing.T) {
 	setSettings(t, a, store.Settings{Mode: "strict"}) // the human-review path; auto mode is covered in autoadd_test.go
 	src := t.TempDir()
 	writeSkill(t, src, "alpha", nil)
-	addLocal(t, a, src, AddOpts{Skill: "alpha"})
+	addLocal(t, a, remoteSource(t, a, src), AddOpts{Skill: "alpha"})
 	if _, err := a.Approve("alpha", ApproveOpts{Confirm: yes}); err != nil {
 		t.Fatal(err)
 	}
@@ -655,6 +655,13 @@ func TestMigrateSkm(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(repo, ".review"), 0o755)
 	os.WriteFile(filepath.Join(repo, ".review", "alpha.json"), []byte(fmt.Sprintf(`{"approved":{"at":"2026-01-01T00:00:00Z","hash":%q,"override":true,"origin":{"commit":"abc","location":"https://github.com/o/r.git","spec":"github:o/r","subpath":"alpha","type":"git"}}}`, want)), 0o644)
+	// A skill skm took from a local directory becomes a local original: no path in the lock.
+	beta := filepath.Join(repo, "skills", "beta")
+	os.MkdirAll(beta, 0o755)
+	os.WriteFile(filepath.Join(beta, "SKILL.md"), []byte("b\n"), 0o644)
+	bh, _ := skmHash(beta)
+	localDir := filepath.Join(t.TempDir(), "mine", "beta")
+	os.WriteFile(filepath.Join(repo, ".review", "beta.json"), []byte(fmt.Sprintf(`{"approved":{"at":"2026-01-01T00:00:00Z","hash":%q,"origin":{"location":%q,"spec":%q,"type":"local"}}}`, bh, localDir, localDir)), 0o644)
 	os.MkdirAll(filepath.Join(repo, "skills", "tampered"), 0o755)
 	os.WriteFile(filepath.Join(repo, "skills", "tampered", "SKILL.md"), []byte("x"), 0o644)
 	os.WriteFile(filepath.Join(repo, ".review", "tampered.json"), []byte(`{"approved":{"at":"t","hash":"deadbeef","origin":{}}}`), 0o644)
@@ -667,13 +674,19 @@ func TestMigrateSkm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Migrated) != 1 || res.Migrated[0] != "alpha" || res.Skipped["tampered"] == "" {
+	if len(res.Migrated) != 2 || res.Migrated[0] != "alpha" || res.Migrated[1] != "beta" || res.Skipped["tampered"] == "" {
 		t.Fatalf("%+v", res)
 	}
 	lock, _ := store.LoadLock(a.Home)
 	ls, _ := lock.Get("alpha")
 	if ls.Commit != "abc" || ls.Location != "https://github.com/o/r" || ls.Subpath != "alpha" || ls.Approval.Migrated != "skm" || !ls.Approval.Override {
 		t.Fatalf("%+v", ls)
+	}
+	if lb, _ := lock.Get("beta"); lb.Source != store.SourceLocal || lb.Location != "" || lb.Subpath != "" {
+		t.Fatalf("%+v", lb)
+	}
+	if b, _ := os.ReadFile(a.Home.LockPath()); strings.Contains(string(b), localDir) {
+		t.Fatalf("migrated lock records the machine path:\n%s", b)
 	}
 	man, _ := store.LoadManifest(a.Home)
 	if len(man.Plugins["p"].Skills) != 1 || man.Settings.Owner != "me" {

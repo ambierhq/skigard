@@ -255,8 +255,12 @@ func (a *App) Update(ctx context.Context, names []string) ([]UpdateResult, error
 	return out, nil
 }
 
-// specFor is the source of a lock entry at ref (empty for the default branch).
+// specFor is the source of a lock entry at ref (empty for the default branch). An older
+// local entry records its absolute path as location; a local original records none.
 func specFor(ls *store.LockSkill, ref string) (source.Spec, error) {
+	if ls.Source == store.SourceLocal {
+		return source.Spec{}, util.Errf("%s is a local skill with no upstream", ls.Name)
+	}
 	if !strings.HasPrefix(ls.Location, "https://github.com/") {
 		return source.Spec{Kind: source.KindLocal, Path: ls.Location}, nil
 	}
@@ -275,6 +279,9 @@ func (a *App) updateOne(ctx context.Context, man *store.Manifest, ls *store.Lock
 	}
 	if m, err := store.LoadMeta(a.Home, ls.Name); err == nil && m.Editing {
 		return fail("you have an edit in progress; run `skigard adopt %s` to finalize it or `skigard reject %s` to discard it first", ls.Name, ls.Name)
+	}
+	if ls.Source == store.SourceLocal {
+		return fail("local skill, no upstream; change it with `skigard edit %s` + `skigard adopt %s`, or `skigard add PATH --force`", ls.Name, ls.Name)
 	}
 	spec, err := specFor(ls, ls.Ref)
 	if err != nil {

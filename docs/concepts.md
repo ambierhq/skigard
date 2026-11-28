@@ -127,10 +127,16 @@ Skills approved before read-only existed stay writable until their next approval
 it only removes write bits inside `skills/`, never changes content, hashes, the lock or installs, and is safe to run again (and in an agent). It does nothing on Windows.
 
 If you already edited `skills/NAME` in place (after a `chmod`, say), `verify` fails and `skigard adopt NAME` stages that edit instead. Because the pristine copy is gone, `adopt` re-fetches the original upstream at the locked commit
-(a local source is re-read from its path), and only if it hashes to the approved baseline does it keep it, in quarantine, as the comparison for `diff` and `approve`. If it cannot, the edit is still staged but the approval screen says
+(a skill added from a local directory has no upstream, so there is nothing to re-fetch; an older entry that records the absolute path is re-read from it), and only if it hashes to the approved baseline does it keep it, in quarantine, as the comparison for `diff` and `approve`. If it cannot, the edit is still staged but the approval screen says
 that no comparison is available and you must read the files yourself.
 
-A human-approved edit is recorded as `mode = "local"` with an `upstream_hash`; an edit that `adopt` approved in `auto` mode is `mode = "auto"` with the same `upstream_hash` (see [lockfile](lockfile.md)). Both are called a local fork.
+A human-approved edit is recorded as `mode = "local"` with an `upstream_hash`; an edit that `adopt` approved in `auto` mode is `mode = "auto"` with the same `upstream_hash` (see [lockfile](lockfile.md)). Both are called a local fork. A skill added from a local directory is an original (`source = "local"`, no path in the lock): its edit is a new version recorded as `human` or `auto` with no `upstream_hash`, and `update` skips it (see [customizing a skill](customizing-skills.md#skills-from-a-local-directory)).
+
+### Renaming a skill
+
+`skigard rename OLD NEW` renames an approved skill in place: `skills/`, `reviews/`, the lock entry, installs and plugin
+membership move together, and the hash and approval are kept, so it is not a new approval. It is refused inside an
+agent. `SKILL.md` keeps its `name:`; see [renaming a skill](customizing-skills.md#renaming-a-skill).
 
 ### Merging a new upstream version
 

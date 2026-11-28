@@ -178,6 +178,11 @@ const (
 	ApprovalLocal = "local"
 )
 
+// SourceLocal is the lock source of a skill added from a local directory. Such a skill is
+// an original: the lock records no machine path (location and subpath stay empty), so it
+// has no upstream to update from and an edit of it is not a fork.
+const SourceLocal = "local"
+
 // AutoApprover is the `by` recorded for a machine decision (mode "auto"), so the
 // lock never names a person who did not decide. No other mode may use it.
 const AutoApprover = "skigard (auto)"
@@ -250,7 +255,7 @@ var allowRuleID = regexp.MustCompile(`^SKG-[A-Z]+-[0-9]{3}$`)
 
 // Validate checks an allow entry that came from disk.
 func (a AllowRule) Validate() error {
-	if a.Source == "" || a.Source == "*" || (strings.HasSuffix(a.Source, "*") && !strings.Contains(strings.TrimSuffix(a.Source, "*"), "/")) {
+	if a.Source == "" || a.Source == "*" || a.Source == SourceLocal || (strings.HasSuffix(a.Source, "*") && !strings.Contains(strings.TrimSuffix(a.Source, "*"), "/")) {
 		return fmt.Errorf("allow: source %q is too broad", util.Clean(a.Source))
 	}
 	if len(a.Rules) == 0 || strings.TrimSpace(a.Reason) == "" {
@@ -389,7 +394,7 @@ func (r ApprovalRec) EffectiveMode() string {
 type LockSkill struct {
 	Name        string `toml:"name"`
 	Source      string `toml:"source"`
-	Location    string `toml:"location"`
+	Location    string `toml:"location,omitempty"` // empty for a local original (source = "local")
 	Ref         string `toml:"ref,omitempty"`
 	Subpath     string `toml:"subpath,omitempty"`
 	Commit      string `toml:"commit,omitempty"`
@@ -409,6 +414,12 @@ type LockSkill struct {
 	Scan         ScanRec     `toml:"scan"`
 	Review       *ReviewRec  `toml:"review,omitempty"`
 	Approval     ApprovalRec `toml:"approval"`
+}
+
+// LocalOrigin reports whether the entry is a skill that was added from a local directory:
+// source = "local", or an older entry that recorded the absolute path as its source.
+func (s LockSkill) LocalOrigin() bool {
+	return s.Source == SourceLocal || filepath.IsAbs(s.Source)
 }
 
 // Identity returns what this entry pins about the skill's bytes.

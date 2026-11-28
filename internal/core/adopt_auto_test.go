@@ -20,7 +20,7 @@ func approvedAutoInstalled(t *testing.T, s store.Settings, copyToo bool) (*App, 
 	setSettings(t, a, s)
 	src := t.TempDir()
 	writeSkill(t, src, "alpha", nil)
-	oc := addInstall(t, a, src, AddInstallOpts{Add: AddOpts{Skill: "alpha"}, Mode: "auto", Threshold: 1})
+	oc := addInstall(t, a, remoteSource(t, a, src), AddInstallOpts{Add: AddOpts{Skill: "alpha"}, Mode: "auto", Threshold: 1})
 	if oc.Decision != DecisionInstalled {
 		t.Fatalf("%+v", oc)
 	}

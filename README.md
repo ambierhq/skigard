@@ -182,18 +182,19 @@ Per run, `add` takes `--mode`, `--threshold`, `--review`, `--quarantine-only` an
 | Command | What it does |
 |---|---|
 | `init [--git]`, `detect [--all]` | create the home; list harnesses (`installed`, `configured`, `absent`) |
-| `add SOURCE [--skill N \| --all] [--mode M] [--threshold N] [--review] [--force-install] [--quarantine-only]` | fetch, scan, score and (per mode) install; `--quarantine-only` stops after the scan. `SOURCE`: `github:owner/repo[/path][@ref]`, `owner/repo`, a github.com URL, or a local path |
+| `add SOURCE [--skill N \| --all] [--mode M] [--threshold N] [--review] [--force-install] [--quarantine-only]` | fetch, scan, score and (per mode) install; `--quarantine-only` stops after the scan. `SOURCE`: `github:owner/repo[/path][@ref]`, `owner/repo`, a github.com URL, or a local path (recorded as `source = "local"` with no path: an original with no upstream) |
 | `scan NAME\|PATH [--format text\|json\|sarif] [--fail-on LEVEL] [--plain] [--all]` | deterministic scan; repeated low findings are folded into one line with a count (every medium and above is listed), coloured on a terminal; `--all` lists every finding, `--json` is always complete |
 | `review NAME [--harness ID \| --manual]` | advisory agent review ([how it works](docs/review.md)) |
 | `edit NAME` | copy an approved skill into quarantine as an editable working copy (`skills/` is read-only and untouched) |
-| `adopt NAME [--review] [--mode M] [--threshold N]` | finalize the working copy from `edit` (or an edit made in place): scan and score it; in `auto` mode it is approved when it clears the threshold (`mode = "auto"`), otherwise it stays in quarantine for a human `approve` (`mode = "local"`). Merge results always need a human |
+| `adopt NAME [--review] [--mode M] [--threshold N]` | finalize the working copy from `edit` (or an edit made in place): scan and score it; in `auto` mode it is approved when it clears the threshold (`mode = "auto"`), otherwise it stays in quarantine for a human `approve` (`mode = "local"`; for a skill added from a local path, `human` and no `upstream_hash`). Merge results always need a human |
 | `diff NAME` | quarantined vs approved (for an edit: against the approved version, or the rebuilt upstream for an in-place edit; it says which) |
 | `approve NAME [--override --reason R] [--accept R]` | **human only** (records `mode = "human"`, or `local` for an adopted edit) |
 | `merge NAME [--pick \| --with HARNESS] [--note TEXT]` | bring the new upstream version of a locally edited skill into your copy, staged in quarantine; `--pick` is a hunk picker on `/dev/tty` (human only), `--with` has a verified reviewer harness (claude-code, pi, omp) merge, confined like a review and sending the files to its provider. Never auto-approved ([guide](docs/customizing-skills.md)) |
 | `allow add SOURCE\|SKILL RULE... --reason R`, `allow list`, `allow remove SOURCE [RULE...]` | **human only**: stop reporting medium/low scanner rules for one source; high and critical are never hidden |
 | `config get\|set mode\|threshold\|auto_review\|review_harness\|marketplace` | read or change settings; `set` of `mode`/`threshold` is human only |
 | `reject NAME` | delete from quarantine |
-| `update [NAME...]` | re-fetch approved skills; changes go to quarantine (a locally edited skill is compared with its `upstream_hash` and never auto-approved over your edits) |
+| `rename OLD NEW` | rename an approved skill in place: `skills/`, `reviews/`, the lock entry, every install and plugin membership move; hash and approval are unchanged and nothing is re-scanned. Refused inside an agent (it moves live installs); `SKILL.md` keeps its `name:` ([guide](docs/customizing-skills.md#renaming-a-skill)) |
+| `update [NAME...]` | re-fetch approved skills; changes go to quarantine (a locally edited skill is compared with its `upstream_hash` and never auto-approved over your edits). A skill added from a local path has no upstream and is skipped with a note; use `edit` + `adopt`, or `add PATH --force` |
 | `install NAME... [--to IDS] [--scope user\|project] [--copy]`, `uninstall`, `sync` | put approved skills into harnesses, remove them, or install everything approved |
 | `verify [--strict] [--require-human]` | lock, store, installs and marketplace (if `marketplace/` exists) agree (exit 1 if not); `--strict` also fails on warnings, including a still-writable approved skill; `--require-human` also fails on any `auto` or `forced` approval |
 | `list`, `show [--plain]`, `status`, `doctor`, `stats --tokens` | inspect (`list`, `show` and `status` show approval mode and score; `show` renders the Markdown on a terminal, `--plain` prints it raw) |
@@ -282,7 +283,7 @@ Yes, on amd64 and arm64, including `approve`. Installs are copies, and automated
 
 <details><summary><b>What happens when a skill updates?</b></summary>
 
-`update` re-fetches; unchanged content is "up to date". In `auto` mode, changed content that scores at or above the threshold, has no hard stop and does not score lower than the approved version is approved and installed; otherwise it returns to quarantine with a warning and a diff, and the installed copy stays at the approved version. In `strict` mode changed content always returns to quarantine.
+`update` re-fetches; unchanged content is "up to date". In `auto` mode, changed content that scores at or above the threshold, has no hard stop and does not score lower than the approved version is approved and installed; otherwise it returns to quarantine with a warning and a diff, and the installed copy stays at the approved version. In `strict` mode changed content always returns to quarantine. A skill added from a local path has no upstream: `update` skips it with a note; change it with `edit` + `adopt`, or re-add it with `add PATH --force`.
 </details>
 
 <details><summary><b>Why is my security-review skill blocked?</b></summary>
