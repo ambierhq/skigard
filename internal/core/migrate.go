@@ -183,8 +183,14 @@ func (a *App) MigrateSkm(repo string) (*MigrateResult, error) {
 			source += "/" + o.Subpath
 		}
 		reason := "migrated from skm; bytes match the hash skm approved"
+		loc, sub := trimGit(o.Location), o.Subpath
+		// skm records a local original by type; an absolute path is also a local original (no
+		// machine path in the lock), whatever type it was recorded with.
+		if o.Type == "local" || filepath.IsAbs(source) || filepath.IsAbs(loc) {
+			source, loc, sub = store.SourceLocal, "", ""
+		}
 		ls := store.LockSkill{
-			Name: name, Source: source, Location: trimGit(o.Location), Ref: o.Ref, Subpath: o.Subpath, Commit: o.Commit,
+			Name: name, Source: source, Location: loc, Ref: o.Ref, Subpath: sub, Commit: o.Commit,
 			Scan:     store.ScanRec{Tool: rep.Tool, Rules: rep.RulesVersion, Verdict: rep.Verdict, Coverage: rep.Coverage, Risk: rep.Risk, Findings: len(rep.Findings)},
 			Approval: store.ApprovalRec{By: "skm", At: st.Approved.At, Override: st.Approved.Override, Reason: reason, Migrated: "skm"},
 		}

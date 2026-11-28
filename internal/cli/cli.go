@@ -45,7 +45,7 @@ var commands []command
 
 func init() {
 	commands = []command{
-		{"init", "[--git]", "create the skigard home directory", cmdInit},
+		{"init", "[--git] [--no-skills]", "create the skigard home directory and install the bundled skigard skill", cmdInit},
 		{"detect", "[--all]", "list agent harnesses found on this machine", cmdDetect},
 		{"add", "SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--review] [--force-install] [--quarantine-only]", "fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan", cmdAdd},
 		{"scan", "NAME|PATH [--format text|json|sarif]", "scan a skill", cmdScan},
@@ -56,6 +56,7 @@ func init() {
 		{"adopt", "NAME [--review] [--mode strict|auto] [--threshold N]", "finalize your edit of an approved skill (from `edit`, or made in place): scan and score it, then approve automatically in auto mode when it clears the threshold, else leave it for a human `approve`", cmdAdopt},
 		{"merge", "NAME [--pick | --with HARNESS] [--note TEXT]", "merge the new upstream version of an edited skill into your local copy (staged in quarantine)", cmdMerge},
 		{"reject", "NAME", "delete a quarantined skill", cmdReject},
+		{"rename", "OLD NEW", "rename an approved skill in place, keeping its hash and approval and moving its installs and plugin membership (refused inside an agent; no prompt)", cmdRename},
 		{"update", "[NAME...]", "re-fetch approved skills; changes go to quarantine", cmdUpdate},
 		{"install", "NAME... | --plugin P", "install approved skills into harnesses", cmdInstall},
 		{"uninstall", "[NAME...]", "remove skills installed by skigard", cmdUninstall},

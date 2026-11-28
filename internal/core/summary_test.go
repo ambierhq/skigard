@@ -45,6 +45,7 @@ func TestSummaryGoldenLocalFork(t *testing.T) {
 		"Approve skill \"alpha\"",
 		"",
 		"  source    SRC",
+		"  commit    1111111111111111111111111111111111111111",
 		"  hash      sha256:HASH",
 		"  replaces  approved version SHORT12345678",
 		"",

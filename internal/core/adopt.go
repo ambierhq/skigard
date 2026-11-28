@@ -61,7 +61,8 @@ func (a *App) Edit(name string) (*Quarantined, error) {
 }
 
 // Adopt stages local changes of an approved skill into quarantine so a human can
-// approve them (recorded as mode local). With an editable working copy from `edit`
+// approve them (recorded as mode local for a fork of a remote skill; an edit of a local
+// original is not a fork and is recorded as mode human). With an editable working copy from `edit`
 // it finalizes that copy; otherwise it stages an edit made in place in skills/ and
 // tries to rebuild the pristine upstream to compare it with. It changes neither
 // skills/, the lock nor any install: approval stays a separate human step.
@@ -131,8 +132,13 @@ func (a *App) quarantineFree(name string) error {
 }
 
 // forkMeta is the metadata of a local fork of an approved skill: the lock entry's
-// source, with the upstream baseline the edits are measured against.
+// source, with the upstream baseline the edits are measured against. A local original
+// (see LockSkill.LocalOrigin) has no upstream: its edit records no baseline, so it is
+// approved as an ordinary new version (mode human or auto), never as a fork.
 func forkMeta(ls *store.LockSkill) *store.Meta {
+	if ls.LocalOrigin() {
+		return &store.Meta{Name: ls.Name, Source: store.SourceLocal, Kind: source.KindLocal}
+	}
 	m := &store.Meta{Name: ls.Name, Source: ls.Source, Kind: kindOf(ls), Location: ls.Location, Ref: ls.Ref,
 		Subpath: ls.Subpath, Commit: ls.Commit, UpstreamHash: ls.ContentHash}
 	if ls.UpstreamHash != "" {
@@ -180,6 +186,9 @@ func (a *App) finalizeEdit(ls *store.LockSkill, old *store.Meta) (*Quarantined, 
 // commit for GitHub, the path for a local source) and keeps it as the baseline an
 // in-place edit is compared with, but only if it hashes to the entry's baseline.
 func (a *App) rebuildBase(ctx context.Context, ls *store.LockSkill) error {
+	if ls.Source == store.SourceLocal {
+		return util.Errf("a local skill has no upstream to rebuild the original from")
+	}
 	if a.Fetcher == nil {
 		return util.Errf("no fetcher available")
 	}

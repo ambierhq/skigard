@@ -13,6 +13,7 @@ import (
 	"github.com/ambierhq/skigard/internal/safefs"
 	"github.com/ambierhq/skigard/internal/scan"
 	"github.com/ambierhq/skigard/internal/skill"
+	"github.com/ambierhq/skigard/internal/source"
 	"github.com/ambierhq/skigard/internal/store"
 	"github.com/ambierhq/skigard/internal/term"
 	"github.com/ambierhq/skigard/internal/util"
@@ -211,13 +212,14 @@ func (a *App) promote(meta *store.Meta, dir string, rep *scan.Report, rev *revie
 	// A deterrent against editing the approved copy in place (installs are symlinks into
 	// it); the lock hash is the real control. Best effort: failing to chmod is not fatal.
 	_ = util.MakeReadOnly(final)
-	bundle := &store.Bundle{Skill: name, Hash: meta.ContentHash, Source: meta.Source, Commit: meta.Commit, Scan: rep, Review: rev, Approval: approval}
+	src, loc, sub := lockOrigin(meta)
+	bundle := &store.Bundle{Skill: name, Hash: meta.ContentHash, Source: src, Commit: meta.Commit, Scan: rep, Review: rev, Approval: approval}
 	recPath, err := store.SaveBundle(a.Home, bundle, hash.Short(meta.ContentHash, 12))
 	if err != nil {
 		return "", err
 	}
 	ls := store.LockSkill{
-		Name: name, Source: meta.Source, Location: meta.Location, Ref: meta.Ref, Subpath: meta.Subpath, Commit: meta.Commit,
+		Name: name, Source: src, Location: loc, Ref: meta.Ref, Subpath: sub, Commit: meta.Commit,
 		Scan:     store.ScanRec{Tool: rep.Tool, Rules: rep.RulesVersion, Verdict: rep.Verdict, Coverage: rep.Coverage, Risk: rep.Risk, Findings: len(rep.Findings)},
 		Approval: approval,
 	}
@@ -239,6 +241,23 @@ func (a *App) promote(meta *store.Meta, dir string, rep *scan.Report, rev *revie
 	os.RemoveAll(a.Home.BasePath(name))
 	os.Remove(a.Home.MetaPath(name))
 	return recPath, nil
+}
+
+// lockOrigin is the source, location and subpath the lock and the review record keep for a
+// quarantined skill. A skill from a local directory is recorded as source = "local" with no
+// location or subpath: the lock is meant to be committed, and a machine path does not belong
+// in it. The real path stays in the quarantine metadata only.
+func lockOrigin(meta *store.Meta) (src, loc, sub string) {
+	if meta.Kind == source.KindLocal || meta.Source == store.SourceLocal || filepath.IsAbs(meta.Source) {
+		return store.SourceLocal, "", ""
+	}
+	return meta.Source, meta.Location, meta.Subpath
+}
+
+// isLocalEdit reports whether a quarantined skill is an edit of a local original (staged by
+// `edit` or `adopt`): it has no upstream, so it is not a fork and has no upstream baseline.
+func isLocalEdit(meta *store.Meta) bool {
+	return meta.Source == store.SourceLocal
 }
 
 // isFork reports whether a quarantined skill is a local fork staged by adopt:
@@ -302,6 +321,8 @@ func (a *App) summary(meta *store.Meta, rep *scan.Report, rev *review.Record, st
 				{Key: "baseline", Value: "upstream " + hash.Short(meta.UpstreamHash, 12)},
 				{Key: "recorded", Value: "as mode local"},
 			}))
+		case isLocalEdit(meta):
+			add(st.Tag("33", "LOCAL EDIT") + "  your edit of a local skill (it has no upstream, so this is not a fork)")
 		case prev.UpstreamHash != "" || a.hasLocalEdits(prev):
 			add(st.Tag("33", "WARNING") + "  approving replaces your local edits to this skill with the new upstream version")
 		}
@@ -404,7 +425,7 @@ func (c comparison) Phrase() string {
 // approved copy in skills/ for an edit or a fork, the rebuilt upstream for an
 // in-place adopt, and skills/ (when approved) for everything else.
 func (a *App) compare(meta *store.Meta, approved bool, dir string) (comparison, error) {
-	c := comparison{Approved: approved, Edit: meta.Editing || meta.InPlace || (isFork(meta) && meta.MergeMode == "")}
+	c := comparison{Approved: approved, Edit: meta.Editing || meta.InPlace || isLocalEdit(meta) || (isFork(meta) && meta.MergeMode == "")}
 	old := ""
 	if approved {
 		old = a.Home.SkillDir(meta.Name)
@@ -417,7 +438,7 @@ func (a *App) compare(meta *store.Meta, approved bool, dir string) (comparison, 
 			return c, nil
 		}
 		old, c.Label = base, "the original upstream version your edit started from"
-	case approved && (meta.Editing || (isFork(meta) && meta.MergeMode == "")):
+	case approved && (meta.Editing || isLocalEdit(meta) || (isFork(meta) && meta.MergeMode == "")):
 		c.Label = "the approved version in skills/"
 	}
 	var err error

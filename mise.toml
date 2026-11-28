@@ -44,6 +44,7 @@ run = [
   "go test ./internal/review -run XXX -fuzz='^FuzzParse$' -fuzztime=20s",
   "go test ./internal/review -run XXX -fuzz='^FuzzParseMerge$' -fuzztime=20s",
   "go test ./internal/hash -run XXX -fuzz='^FuzzDirVersionDeterministic$' -fuzztime=20s",
+  "go test ./internal/core -run XXX -fuzz='^FuzzCheckNewSkillName$' -fuzztime=20s",
 ]
 
 [tasks.docs]

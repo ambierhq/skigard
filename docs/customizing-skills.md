@@ -40,7 +40,7 @@ skigard adopt playwright-cli
 - `auto` mode, score at or above the threshold, no hard stop, any required review done: approved at once, recorded as `mode = "auto"`.
 - `strict` mode, a lower score, a hard stop, or a review that did not run: the edit stays in quarantine with the reasons. Run `skigard approve playwright-cli` in a real terminal; the approval screen shows the diff against the approved version and the lock records `mode = "local"`.
 
-Either way the lock entry gains an `upstream_hash`, the content hash of the upstream you forked from. After `adopt` (or `approve`), run `skigard sync`: symlink installs already show the new version, and `sync` refreshes the install records (until then `verify` warns) and updates copies. `approve` itself never installs anything.
+Either way the lock entry gains an `upstream_hash`, the content hash of the upstream you forked from. (A skill you added from a local directory is different; see [Skills from a local directory](#skills-from-a-local-directory).) After `adopt` (or `approve`), run `skigard sync`: symlink installs already show the new version, and `sync` refreshes the install records (until then `verify` warns) and updates copies. `approve` itself never installs anything.
 
 "no changes" means the working copy is identical to the approved version; it stays open.
 
@@ -90,6 +90,34 @@ skigard approve playwright-cli     # human, real terminal; recorded as mode = "l
 
 Merge results are never auto-approved, in any mode, and `adopt` will not approve one either. Merging compares two versions (yours and the new upstream; no stored base), so read the diff. `skigard reject playwright-cli` drops a merge you do not like, and `skigard update playwright-cli` fetches upstream again.
 
+## Renaming a skill
+
+```sh
+skigard rename playwright-cli browser
+```
+
+`rename` gives an approved skill a new name without fetching, scanning or approving anything: the content hash, the
+approval record (who, when, mode, score), the scan and review verdicts and any `upstream_hash` are carried over
+unchanged. It moves `skills/OLD` and `reviews/OLD/` (and rewrites the lock's `record` path), renames every install
+skigard recorded (symlinks are relinked to `skills/NEW`, copies are moved, user and project scope), replaces the name
+in every plugin and rebuilds `marketplace/` when `settings.marketplace` is on. The rebuild comes after the lock is written,
+so if it fails the rename stands and a warning says so; run `skigard marketplace build` (`verify` reports the drift).
+
+- It refuses before changing anything when `OLD` does not match its pinned hash (run `skigard verify`), when `OLD` has
+  something in quarantine (an `edit` working copy or a staged update: `adopt`, `approve` or `reject` it first), when
+  `NEW` is already approved or in quarantine, or when a path called `NEW` already exists next to one of the installs
+  (an unmanaged skill would be clobbered).
+- An install skigard no longer owns is left alone with a warning: a link that points somewhere else than `skills/OLD`,
+  or a copy that was changed after install. A recorded project that no longer exists is a warning too.
+- The directories and links move first and the lock is written last; if a step fails before the lock is written, what
+  was done is undone and the error says so. A failed marketplace rebuild after that is only a warning. If something interrupts it anyway, `skigard verify` reports the half-done state.
+- `SKILL.md` is not rewritten (that would change the hash), so agents still see the skill under the `name:` in its
+  frontmatter, and `rename` says so. To change that too, run `skigard edit NEW`, change `name:`, then
+  `skigard adopt NEW`. Until you do, an upstream update of a renamed skill cannot be approved as is, because `approve`
+  requires the frontmatter name to match the skill's name.
+
+`rename` is refused inside a detected agent because it moves live installs. It needs no confirmation prompt.
+
 ## What an agent can and cannot do here
 
 | Step | In a detected agent |
@@ -97,10 +125,21 @@ Merge results are never auto-approved, in any mode, and `adopt` will not approve
 | `edit`, `diff`, `merge --with`, `lock protect` | allowed; they only change quarantine or file permissions |
 | `adopt` | allowed, and it follows the same gates as `add`: it can approve an edit that clears your threshold (recorded `mode = "auto"`), never weaker than your stored mode and threshold |
 | `merge --pick`, `approve` | refused: human terminal only |
+| `rename` | refused in a detected agent (it moves live installs); no prompt otherwise |
 | a merge result | never auto-approved; only `approve` installs it |
 
 If that auto path is more than you want, set `mode` to `strict`: then `adopt` always leaves the edit for you. `verify --require-human` accepts `local` approvals (a person approved those bytes) and fails on `auto` and `forced` ones. See the [threat model](threat-model.md).
 
 ## If you already edited in place
 
-If you changed `skills/NAME` after a `chmod`, `verify` fails and `skigard adopt NAME` stages that edit instead. `adopt` re-fetches the original upstream at the locked commit (a local source is re-read from its path) and keeps it as the comparison only if it hashes to the approved baseline; otherwise the approval screen says no comparison is available and you read the files yourself.
+If you changed `skills/NAME` after a `chmod`, `verify` fails and `skigard adopt NAME` stages that edit instead. `adopt` re-fetches the original upstream at the locked commit and keeps it as the comparison only if it hashes to the approved baseline; otherwise the approval screen says no comparison is available and you read the files yourself. A skill added from a local directory has no upstream to re-fetch, so its in-place edit always has no comparison (entries from older versions that still record the absolute path are re-read from it).
+
+## Skills from a local directory
+
+A skill you added with `skigard add ./my-skill` is an **original**, not a copy of an upstream. The lock records `source = "local"` and no path (the lock is meant to be committed, and a path on your machine means nothing elsewhere), so:
+
+- `skigard update NAME` fetches nothing and says ``local skill, no upstream; change it with `skigard edit NAME` + `skigard adopt NAME`, or `skigard add PATH --force` ``.
+- `edit` + `adopt` work as above, but the result is a new version of your own skill, not a fork: no `upstream_hash`, and it is recorded as `mode = "human"` (after `approve`) or `"auto"`. The approval screen calls it `LOCAL EDIT`.
+- To take the directory's current content instead, run `skigard add PATH --force`: it is scanned and scored like any `add`, and the entry is re-recorded the same way.
+
+Entries written by older versions record the absolute path as `source` and `location`. They still load and `update` still re-reads that path; they are not migrated. An edit of one is also treated as an edit of an original (no `upstream_hash`), and once it is approved again the entry is written in the new form.

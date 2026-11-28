@@ -23,7 +23,7 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 
 ## Commands
 
-- [`init`](#skigard-init): create the skigard home directory
+- [`init`](#skigard-init): create the skigard home directory and install the bundled skigard skill
 - [`detect`](#skigard-detect): list agent harnesses found on this machine
 - [`add`](#skigard-add): fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan
 - [`scan`](#skigard-scan): scan a skill
@@ -34,6 +34,7 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 - [`adopt`](#skigard-adopt): finalize your edit of an approved skill (from `edit`, or made in place): scan and score it, then approve automatically in auto mode when it clears the threshold, else leave it for a human `approve`
 - [`merge`](#skigard-merge): merge the new upstream version of an edited skill into your local copy (staged in quarantine)
 - [`reject`](#skigard-reject): delete a quarantined skill
+- [`rename`](#skigard-rename): rename an approved skill in place, keeping its hash and approval and moving its installs and plugin membership (refused inside an agent; no prompt)
 - [`update`](#skigard-update): re-fetch approved skills; changes go to quarantine
 - [`install`](#skigard-install): install approved skills into harnesses
 - [`uninstall`](#skigard-uninstall): remove skills installed by skigard
@@ -58,15 +59,16 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 
 ## skigard init
 
-Create the skigard home directory.
+Create the skigard home directory and install the bundled skigard skill.
 
 ```
-skigard init [--git]
+skigard init [--git] [--no-skills]
 ```
 
 | Flag | Description |
 |---|---|
 | `--git` | also run git init in the home |
+| `--no-skills` | do not install the bundled skigard skill into a new home |
 
 ## skigard detect
 
@@ -212,6 +214,14 @@ Delete a quarantined skill.
 
 ```
 skigard reject NAME
+```
+
+## skigard rename
+
+Rename an approved skill in place, keeping its hash and approval and moving its installs and plugin membership (refused inside an agent; no prompt).
+
+```
+skigard rename OLD NEW
 ```
 
 ## skigard update

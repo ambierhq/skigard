@@ -23,14 +23,15 @@ func (a *App) allowFor(name string) map[string]string {
 	return man.AllowedRules(src)
 }
 
-// sourceOf is the recorded source of a quarantined or approved skill.
+// sourceOf is the recorded source of a quarantined or approved skill. A local original
+// (source = "local") has no source to scope an allowance to.
 func (a *App) sourceOf(name string) (string, bool) {
 	if meta, err := store.LoadMeta(a.Home, name); err == nil && meta.Source != "" {
-		return meta.Source, true
+		return meta.Source, meta.Source != store.SourceLocal
 	}
 	if lock, err := store.LoadLock(a.Home); err == nil {
 		if ls, ok := lock.Get(name); ok && ls.Source != "" {
-			return ls.Source, true
+			return ls.Source, ls.Source != store.SourceLocal
 		}
 	}
 	return "", false
@@ -55,6 +56,9 @@ func (a *App) ResolveAllowSource(arg string) (string, error) {
 		return "", err
 	}
 	src, ok := a.sourceOf(arg)
+	if src == store.SourceLocal {
+		return "", util.Errf("%q is a local skill: it has no recorded source to scope an allowance to", arg)
+	}
 	if !ok {
 		return "", util.Errf("no skill named %q to take a source from; pass the source (github:owner/repo/path) instead", arg)
 	}

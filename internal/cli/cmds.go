@@ -18,6 +18,7 @@ import (
 	"github.com/ambierhq/skigard/internal/store"
 	"github.com/ambierhq/skigard/internal/term"
 	"github.com/ambierhq/skigard/internal/util"
+	"github.com/ambierhq/skigard/skills"
 )
 
 func cmdVersion(c *ctx, args []string) error {
@@ -31,16 +32,21 @@ func cmdVersion(c *ctx, args []string) error {
 func cmdInit(c *ctx, args []string) error {
 	fs := c.flags("init")
 	git := fs.Bool("git", false, "also run `git init` in the home")
+	noSkills := fs.Bool("no-skills", false, "do not install the bundled skigard skill into a new home")
 	if _, err := parse(fs, args); err != nil {
 		return err
 	}
 	if err := c.open(); err != nil {
 		return err
 	}
+	fresh := !c.app.Home.Exists()
 	if err := c.app.Home.Init(); err != nil {
 		return err
 	}
 	c.printf("skigard home: %s\n", c.app.Home.Root)
+	if fresh && !*noSkills {
+		installBundledSkill(c)
+	}
 	if *git {
 		if _, err := os.Stat(c.app.Home.Root + "/.git"); err == nil {
 			c.printf("already a git repository\n")
@@ -51,6 +57,26 @@ func cmdInit(c *ctx, args []string) error {
 		}
 	}
 	return nil
+}
+
+// installBundledSkill puts the skigard how-to skill through the normal pipeline. It never fails init: a
+// problem is printed with the command that does the same thing by hand.
+func installBundledSkill(c *ctx) {
+	const manual = "skigard add github:ambierhq/skigard/skills/skigard"
+	if c.app.HasSkill(skills.BundledName) {
+		return
+	}
+	oc, note, err := c.app.InstallBundled(c.ctx, skills.Bundled, skills.BundledName)
+	switch {
+	case oc == nil && err == nil:
+		c.printf("bundled skill %q not installed: %s. Install it later with `%s`\n", skills.BundledName, note, manual)
+	case oc == nil:
+		c.printf("bundled skill %q not installed: %s. Install it later with `%s`\n", skills.BundledName, util.Clean(err.Error()), manual)
+	case oc.Decision == core.DecisionInstalled:
+		c.printf("installed bundled skill %q (score %d, mode %s); skip it next time with `init --no-skills`\n", oc.Name, oc.Score, oc.Mode)
+	default:
+		c.printf("bundled skill %q is in quarantine (%s). Approve it in a terminal with `skigard approve %s`\n", oc.Name, strings.Join(oc.Reasons, "; "), oc.Name)
+	}
 }
 
 func cmdDetect(c *ctx, args []string) error {
@@ -887,6 +913,46 @@ func cmdReject(c *ctx, args []string) error {
 		return err
 	}
 	c.printf("%s removed %q from quarantine\n", c.style(false).Green("✔"), pos[0])
+	return nil
+}
+
+func cmdRename(c *ctx, args []string) error {
+	fs := c.flags("rename")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 2 {
+		return util.Errf("usage: skigard rename OLD NEW")
+	}
+	if err := c.open(); err != nil {
+		return err
+	}
+	res, err := c.app.Rename(pos[0], pos[1])
+	if err != nil {
+		return err
+	}
+	if c.json {
+		return c.printJSON(res)
+	}
+	st := c.style(false)
+	c.printf("%s renamed %q to %q %s\n", st.Green("✔"), res.Old, res.New, st.Dim("(same content hash and approval; nothing was re-scanned or re-approved)"))
+	for _, in := range res.Installs {
+		verb := "moved"
+		if !in.Moved {
+			verb = "record updated"
+		}
+		c.printf("  %s %s: %s -> %s\n", in.Mode, verb, util.Clean(in.From), util.Clean(in.To))
+	}
+	if len(res.Plugins) > 0 {
+		c.printf("  plugins: %s\n", strings.Join(res.Plugins, ", "))
+	}
+	for _, w := range res.Warnings {
+		fmt.Fprintf(c.errw, "%s %s\n", st.Yellow("warning:"), util.Clean(w))
+	}
+	if res.SkillName != "" {
+		c.printf("note: SKILL.md still says name: %s, so agents see it under that name; to change it run `skigard edit %s`, edit the frontmatter, then `skigard adopt %s`\n", util.Clean(res.SkillName), res.New, res.New)
+	}
 	return nil
 }
 

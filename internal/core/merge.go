@@ -79,7 +79,7 @@ func (a *App) mergePrepare(name string) (*mergeSrc, []diff.FileChange, error) {
 	if err != nil || !isDir(up) {
 		return nil, nil, util.Errf("there is no new upstream version of %s in quarantine; run: skigard update %s", name, name)
 	}
-	if meta.UpstreamHash != "" || meta.MergeMode != "" {
+	if meta.UpstreamHash != "" || meta.MergeMode != "" || isLocalEdit(meta) {
 		return nil, nil, util.Errf("the quarantined %s is already a staged merge or adoption, not a fresh upstream version; reject it and run: skigard update %s", name, name)
 	}
 	changes, err := diff.Changes(local, up)

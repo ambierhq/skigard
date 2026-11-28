@@ -5,6 +5,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-28
+
+### Added
+
+- **`skigard rename OLD NEW`** renames an approved skill in place without re-approval: `skills/`, `reviews/`, the lock entry, installs (symlink and copy), plugin membership and the marketplace move together, trust state and the content hash are unchanged, `SKILL.md` is not rewritten, and it rolls back on error. It needs a human terminal and is refused inside an agent.
+- **`skigard init` installs a bundled `skigard` skill on a new home.** The skill (`skills/skigard`, embedded in the binary) teaches agents how to add, create, review, fork, update and troubleshoot skills, and lists the steps that stay human-only. It runs through the normal add pipeline (quarantine, scan, score, then the stored mode and threshold decide; `mode = "auto"` in the lock, or held for `approve` in strict mode), skips the advisory review so `init` sends nothing to a model provider, is never forced, and does nothing when no verified harness is detected or the home already exists. `init --no-skills` skips it. See `docs/bundled-skill.md`.
+
+### Changed
+
+- **A skill added from a local path is an original, not a copy of an upstream.** The lock and the review bundle record `source = "local"` with no machine path. `update` reports `local skill, no upstream` for it, and `edit` + `adopt` of a local original records a normal `human` or `auto` approval with no `upstream_hash`. Remote forks are unchanged. Entries that hold an absolute path still load and update; skm local origins migrate as local.
+
 ### Removed
 
 - **skigard is no longer submitted to winget.** The release workflow's `winget` job and the `scripts/winget-*.sh` helpers are gone; nothing was ever published there (the upstream pull requests were closed). The `WINGET_TOKEN` secret is deleted and no workflow uses the `ambierhq/winget-pkgs` fork any more.
@@ -191,7 +202,8 @@ publisher step (a templating error in the token settings, fixed in #26), so the 
   winget step timed out; the Homebrew formula was pushed by hand too. The workflow now does both in separate jobs.
 - The `v0.1.1` build provenance attestations were added after the release (`gh attestation verify ... --repo ambierhq/skigard` works). Checksums are signed with cosign.
 
-[Unreleased]: https://github.com/ambierhq/skigard/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ambierhq/skigard/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/ambierhq/skigard/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ambierhq/skigard/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ambierhq/skigard/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ambierhq/skigard/compare/v0.1.2...v0.2.0

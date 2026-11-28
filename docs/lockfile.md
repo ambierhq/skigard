@@ -50,17 +50,28 @@ hash_version = 2                # default scheme for entries that carry no hash_
       expires = "2027-01-01"
 ```
 
+### Local originals
+
+A skill added from a local directory (`skigard add ./my-skill`) is an **original**: the lock records `source = "local"` and no
+`location` or `subpath`, so it never holds a path that only exists on your machine. The real path is kept only in the
+quarantine metadata while the skill is fetched and scanned. Such a skill has no upstream: `update` says
+`local skill, no upstream` and fetches nothing, and an edit of it (`edit` + `adopt`) is a new version, recorded as
+`mode = "human"` or `"auto"`, never as a fork with an `upstream_hash`. To take a new version from the directory, run
+`skigard add PATH --force`. Entries written by older versions, whose `source` and `location` are the absolute path, still
+load and still `update` from that path; they are not rewritten until the skill is approved again.
+
 ### Approval fields
 
 - `mode`: `human` (a person confirmed on the terminal with `approve`, or in strict mode), `local` (a person approved their own edits of a skill that was staged with `skigard adopt`; see `upstream_hash`), `auto` (`add`, `update` or `adopt` in auto mode, no prompt; an `adopt` entry also carries `upstream_hash`) or `forced`
   (`add --force-install`). Locks without these fields read as `human`.
 - `by`: who decided. For `human` and `forced` it is the OS user (or `--by`); for `auto` it is always `skigard (auto)`, because a machine decided, not a person. That value is reserved: a lock that uses it with another mode fails to load. Locks written before this change may carry the OS user with `mode = "auto"`; rely on `mode`, not `by`.
 - `score`, `threshold`, `score_version`: the safety score (1..10, 10 = no concern), the threshold in force, and the version of the formula. `approve` records the score and `score_version` but no threshold; `add` (auto, forced, or confirmed in strict mode) records all three. A formula change bumps `score_version`, like the rules version.
-- `upstream_hash` (on the skill entry, not under `approval`): the upstream content hash, in the entry's own `hash_version`, when the approved content is a **local fork**. Absent means `content_hash` is the upstream content. `adopt` pins the baseline (the previous `upstream_hash`, else the previous `content_hash`); `update` compares the freshly fetched upstream with it, so local edits are never mistaken for an upstream change and are never replaced silently. The lock stores no copy of the old upstream, so comparisons are two-way (your copy against the new upstream). `edit` keeps the approved version in `skills/` to compare with; for an edit made in place, `adopt` tries to rebuild the upstream in quarantine (see [concepts](concepts.md#editing-a-skill)). A malformed value fails to load. `adopt` needs a `hash_version = 2` entry. The walkthrough is in [customizing a skill](customizing-skills.md).
+- `upstream_hash` (on the skill entry, not under `approval`): the upstream content hash, in the entry's own `hash_version`, when the approved content is a **local fork** of a remote skill (never for a [local original](#local-originals)). Absent means `content_hash` is the upstream content. `adopt` pins the baseline (the previous `upstream_hash`, else the previous `content_hash`); `update` compares the freshly fetched upstream with it, so local edits are never mistaken for an upstream change and are never replaced silently. The lock stores no copy of the old upstream, so comparisons are two-way (your copy against the new upstream). `edit` keeps the approved version in `skills/` to compare with; for an edit made in place, `adopt` tries to rebuild the upstream in quarantine (see [concepts](concepts.md#editing-a-skill)). A malformed value fails to load. `adopt` needs a `hash_version = 2` entry. The walkthrough is in [customizing a skill](customizing-skills.md).
 - All four are additive and `omitempty`; the lock `version` stays 1. `skigard verify --require-human` fails if any approval is `auto` or `forced`; `local` passes, because a person approved those exact bytes, but `list`, `status` (a `local` count) and `show` keep it distinguishable from `human`. `list`, `show` and `status` display mode and score.
 
 `reviews/<name>/<hash12>.json` holds the evidence for each approval: the full scan report, the review record and the
-approval.
+approval. `skigard rename` moves `reviews/OLD/` to `reviews/NEW/` and rewrites `record` to match; the files themselves
+are not rewritten, so their `skill` field keeps the name the skill had when it was approved.
 
 ## What each command trusts
 
@@ -68,7 +79,7 @@ approval.
 |---|---|---|
 | `install`, `sync` | which skills are approved | recomputes `content_hash` (and, on Unix, the exec set) of `skills/<name>` and refuses on mismatch |
 | `verify` | everything | lock vs `skills/` vs install records vs marketplace (when built, or required when `settings.marketplace` is on); unapproved directories in `skills/` are errors; a still-writable approved skill (approved before read-only existed) is a warning, fixed by `skigard lock protect` |
-| `update` | source, ref, subpath, approval score | re-fetches; unchanged content and exec set (for a local fork, unchanged against `upstream_hash`) is "up to date". A change goes to quarantine (always, when the skill is a local fork or has unadopted local edits), except in `auto` mode when it scores at or above the threshold with no hard stop and not lower than the approved score: then it is approved and installed |
+| `update` | source, ref, subpath, approval score | a local original (`source = "local"`) is reported and skipped; otherwise re-fetches; unchanged content and exec set (for a local fork, unchanged against `upstream_hash`) is "up to date". A change goes to quarantine (always, when the skill is a local fork or has unadopted local edits), except in `auto` mode when it scores at or above the threshold with no hard stop and not lower than the approved score: then it is approved and installed |
 | `lock upgrade` | hash versions | upgrades version 1 entries to version 2, only where the version 1 hash still matches |
 
 ## Content hash and exec set

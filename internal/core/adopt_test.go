@@ -10,14 +10,14 @@ import (
 	"github.com/ambierhq/skigard/internal/store"
 )
 
-// approvedStrict approves "alpha" from a fresh local source in strict mode.
+// approvedStrict approves "alpha" from a fresh (served) GitHub source in strict mode.
 func approvedStrict(t *testing.T) (*App, string) {
 	t.Helper()
 	a, _ := newApp(t)
 	setSettings(t, a, store.Settings{Mode: "strict"})
 	src := t.TempDir()
 	writeSkill(t, src, "alpha", nil)
-	addLocal(t, a, src, AddOpts{Skill: "alpha"})
+	addLocal(t, a, remoteSource(t, a, src), AddOpts{Skill: "alpha"})
 	if _, err := a.Approve("alpha", ApproveOpts{Confirm: yes}); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestUpdateOutcomesWithLocalEdits(t *testing.T) {
 		customHarness(t, a, userHome)
 		src := t.TempDir()
 		writeSkill(t, src, "alpha", nil)
-		addInstall(t, a, src, AddInstallOpts{Add: AddOpts{Skill: "alpha"}})
+		addInstall(t, a, remoteSource(t, a, src), AddInstallOpts{Add: AddOpts{Skill: "alpha"}})
 		editLocal(t, a, "mine\n")
 		rewriteSkill(src, "alpha", "clean upstream change\n")
 		r := update(a)

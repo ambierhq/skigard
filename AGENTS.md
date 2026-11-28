@@ -25,6 +25,7 @@ Run `mise run check` and `mise run e2e` before finishing any change.
 - `internal/source` (parse + fetch), `safefs` (hostile-input copy/extract), `hash` (content hash v1 legacy, v2 current),
   `scan` (rules), `review` (reviewer runner: tools off, empty cwd, scrubbed env; OS sandbox: seatbelt/bwrap/landlock; `--allow-policy-only` affects only review, never approve), `harness` (registry, detection, install),
   `store` (home layout, lock, manifest, quarantine meta), `marketplace` (opt-in: `verify` checks it only when `marketplace/` exists or `settings.marketplace` is on), `diff`, `skill`, `util`.
+- `skills/skigard` is the skill `init` installs on a new home (embedded by `skills/embed.go`, installed by `core.InstallBundled` through the normal add pipeline: no force, no `Confirmer`, no review). It must scan `PASS` with score 10 (`TestShippedSkillClearsDefaultThreshold`), so never quote credential paths, pipe-to-shell or override phrases in it. Other directories under `skills/` are examples and are not embedded.
 - `internal/harness/registry.toml` is the harness table. `docs/harnesses.md` and `docs/rules.md` are generated; never edit by hand.
 
 ## Rules that must not be broken

@@ -381,3 +381,31 @@ func TestMergeNeedsAFlagWithoutTerminal(t *testing.T) {
 		t.Fatalf("%d %s", code, errs)
 	}
 }
+
+func TestRenameCommand(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "h")
+	run(t, home, "init")
+	addHarness(t, home)
+	src := mkSkill(t, "hello\n")
+	if code, out, errs := run(t, home, "add", src, "--skill", "demo", "--to", "mine"); code != 0 {
+		t.Fatalf("add: %d %s %s", code, out, errs)
+	}
+	if code, _, errs := run(t, home, "rename", "demo"); code != util.ExitUsage || !strings.Contains(errs, "usage: skigard rename OLD NEW") {
+		t.Fatalf("one arg: %d %s", code, errs)
+	}
+	if code, _, errs := runAgent(t, home, "rename", "demo", "renamed"); code != util.ExitPolicy || !strings.Contains(errs, "refusing to rename") {
+		t.Fatalf("agent: %d %s", code, errs)
+	}
+	code, out, errs := run(t, home, "rename", "demo", "renamed")
+	if code != 0 || !strings.Contains(out, `renamed "demo" to "renamed"`) || !strings.Contains(out, "name: demo") || !strings.Contains(out, "skigard edit renamed") {
+		t.Fatalf("rename: %d %s %s", code, out, errs)
+	}
+	if code, _, errs = run(t, home, "verify"); code != 0 {
+		t.Fatalf("verify: %s", errs)
+	}
+	code, out, _ = run(t, home, "rename", "renamed", "demo", "--json")
+	var res map[string]any
+	if code != 0 || json.Unmarshal([]byte(out), &res) != nil || res["new"] != "demo" {
+		t.Fatalf("json: %d %s", code, out)
+	}
+}

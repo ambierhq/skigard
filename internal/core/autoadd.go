@@ -33,6 +33,9 @@ type AddInstallOpts struct {
 	// Review runs the advisory reviewer (it also runs when settings.auto_review is on).
 	Review     bool
 	ReviewOpts ReviewOpts
+	// SkipReview skips the advisory review even when settings.auto_review is on. Only for content that
+	// ships inside the binary (see InstallBundled); no CLI flag sets it.
+	SkipReview bool
 	// ForceInstall installs whatever the score. It needs a human: refused inside an agent.
 	ForceInstall bool
 	// Install says where to install (Names and Plugin are ignored).
@@ -175,7 +178,7 @@ func (a *App) assess(ctx context.Context, q *Quarantined, man *store.Manifest, m
 	name := q.Name
 	oc := AddOutcome{Name: name, Hash: q.Hash, Mode: mode, Report: q.Report}
 	var reviewNote string
-	if o.Review || man.Settings.EffectiveAutoReview() {
+	if !o.SkipReview && (o.Review || man.Settings.EffectiveAutoReview()) {
 		ro := o.ReviewOpts
 		if ro.Harness == "" {
 			ro.Harness = a.DefaultReviewHarness(man.Settings)

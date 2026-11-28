@@ -11,7 +11,13 @@ This takes about a minute and ends with a skill pinned in your lockfile and inst
 
    Windows, Go and the other channels are in the [status table](install/README.md#channels-and-status).
 
-2. **See which agents skigard found.**
+2. **Create the home.** `skigard init` makes `~/.config/skigard`. On a new home it also installs the bundled `skigard` skill into the agents it finds, so they know how to use skigard. It is scanned and scored like any skill; see [the bundled skill](bundled-skill.md). `skigard init --no-skills` skips it. Other commands create the home too, so this step is optional.
+
+   ```sh
+   skigard init
+   ```
+
+3. **See which agents skigard found.**
 
    ```sh
    skigard detect
@@ -20,7 +26,7 @@ This takes about a minute and ends with a skill pinned in your lockfile and inst
    `installed` means the binary or app exists, `configured` means only its config directory exists. Add `--all` to list every one of the
    [78 known harnesses](harnesses.md).
 
-3. **Add a skill.** skigard fetches it into a private quarantine, scans it, gives it a safety score from 1 to 10 with reasons, and then decides by mode.
+4. **Add a skill.** skigard fetches it into a private quarantine, scans it, gives it a safety score from 1 to 10 with reasons, and then decides by mode.
    This sample is one small file that passes the scanner (`PASS`, risk 0/100, score 10). In the default `auto` mode a skill scoring at or above the threshold (7) with no hard stop is approved and installed with no prompt. Anything else stays in
    quarantine with a warning, the reasons and the commands to continue. Nothing from the skill is executed.
 
@@ -31,7 +37,7 @@ This takes about a minute and ends with a skill pinned in your lockfile and inst
    Want a human to confirm every time? `skigard config set mode strict` (or `add --mode strict`). Want the old fetch-and-scan-only behaviour? `add --quarantine-only`.
    See [concepts](concepts.md#score-mode-and-threshold). The steps below are what to do when a skill stays in quarantine.
 
-4. **Get a second opinion.** `add` already asks an agent you have (the first detected, verified one) to read the skill with its tools off, unless you ran `skigard config set auto_review false`. That sends the skill to that harness's model provider. It is advisory and can only add doubt. Run it by hand, or choose the harness, here.
+5. **Get a second opinion.** `add` already asks an agent you have (the first detected, verified one) to read the skill with its tools off, unless you ran `skigard config set auto_review false`. That sends the skill to that harness's model provider. It is advisory and can only add doubt. Run it by hand, or choose the harness, here.
    See [review](review.md). On Windows use `skigard review hello-skill --manual`.
 
    ```sh
@@ -41,7 +47,7 @@ This takes about a minute and ends with a skill pinned in your lockfile and inst
 
    While a reviewer runs, `add`, `update` and `review` show a spinner with the elapsed time on stderr (terminals only, not with `--json`). A default review that fails to run keeps the skill in quarantine: it is never auto-installed unreviewed.
 
-5. **Approve it, as a human, in a real terminal.** (Needed for a held-back skill, and always in `strict` mode.) You see the scan, the review and the diff against anything approved before, then type
+6. **Approve it, as a human, in a real terminal.** (Needed for a held-back skill, and always in `strict` mode.) You see the scan, the review and the diff against anything approved before, then type
    the skill's name. There is no `--yes`, no stdin path and no environment variable, and skigard refuses inside the agent harnesses it can detect. A process that creates its own pseudo-terminal can still type the answer, so the gate stops accidents and ordinary prompt injection, not a determined agent. Signed approvals (a key in your OS keychain or a passkey) are planned.
 
    ```sh
@@ -60,7 +66,7 @@ This takes about a minute and ends with a skill pinned in your lockfile and inst
 
    **Noisy but trusted source?** If a source you trust keeps tripping the same `medium` or `low` rule, a human can stop it being reported with `skigard allow add SOURCE RULE... --reason "..."` (see `skigard allow list`, `skigard allow remove`). You confirm by typing `allow` at a terminal; an agent cannot do it, and `high` and `critical` rules can never be allowed. Suppressed findings are still counted in the scan output.
 
-6. **Install into every detected agent.** (Already done by `add` when the skill cleared the threshold; run it for skills you approved by hand.)
+7. **Install into every detected agent.** (Already done by `add` when the skill cleared the threshold; run it for skills you approved by hand.)
 
    ```sh
    skigard install hello-skill
@@ -92,6 +98,7 @@ repository with `skigard init --git`. On another machine, clone it there and run
 
 - [Concepts](concepts.md): quarantine, scan, review, approve, lockfile, harnesses.
 - [Customizing a skill](customizing-skills.md): edit, adopt, update and merge.
+- [The bundled skigard skill](bundled-skill.md): what `init` installs for your agents.
 - [Command reference](commands.md).
 - [Using skigard in CI](ci.md).
 - [Writing skills that pass the scanner honestly](writing-safe-skills.md).
