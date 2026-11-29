@@ -74,6 +74,8 @@ func installBundledSkill(c *ctx) {
 		c.printf("bundled skill %q not installed: %s. Install it later with `%s`\n", skills.BundledName, util.Clean(err.Error()), manual)
 	case oc.Decision == core.DecisionInstalled:
 		c.printf("installed bundled skill %q (score %d, mode %s); skip it next time with `init --no-skills`\n", oc.Name, oc.Score, oc.Mode)
+	case oc.Decision == core.DecisionApproved:
+		c.printf("bundled skill %q approved but not installed (%s). Install it with `skigard install %s`\n", oc.Name, oc.NoInstallReason, oc.Name)
 	default:
 		c.printf("bundled skill %q is in quarantine (%s). Approve it in a terminal with `skigard approve %s`\n", oc.Name, strings.Join(oc.Reasons, "; "), oc.Name)
 	}
@@ -145,6 +147,7 @@ func cmdAdd(c *ctx, args []string) error {
 	revHarness := fs.String("review-harness", "", "harness that runs the review (default: your saved choice)")
 	forceInstall := fs.Bool("force-install", false, "install whatever the score, recorded as forced (human terminal only, refused inside an agent)")
 	quarOnly := fs.Bool("quarantine-only", false, "only fetch and scan; leave the skill in quarantine")
+	noInstall := fs.Bool("no-install", false, "approve into skills/ but do not install (see install_on_add); needs no harness")
 	var io core.InstallOpts
 	to := fs.String("to", "", "comma-separated harness ids (default: detected, verified harnesses)")
 	fs.StringVar(&io.Scope, "scope", "user", "user or project")
@@ -161,6 +164,12 @@ func cmdAdd(c *ctx, args []string) error {
 	if *quarOnly && *forceInstall {
 		return util.Errf("--quarantine-only and --force-install contradict each other")
 	}
+	set := setFlags(fs)
+	if *noInstall {
+		if f := conflicts(set, "to", "scope", "project", "copy", "include-unverified", "force-install"); f != "" {
+			return util.Errf("--no-install cannot be combined with --%s: it only applies when installing", f)
+		}
+	}
 	if err := c.open(); err != nil {
 		return err
 	}
@@ -173,9 +182,12 @@ func cmdAdd(c *ctx, args []string) error {
 		return printQuarantined(c, qs)
 	}
 	io.To = split(*to)
+	if on, _ := c.app.ConfigGet("install_on_add"); on == "false" && !*noInstall && conflicts(set, "to", "scope", "project", "copy", "include-unverified", "force-install") != "" {
+		fmt.Fprintf(c.errw, "%s install_on_add is off; not installing. Use `skigard install ...`\n", c.style(false).Yellow("note:"))
+	}
 	ocs, err := c.app.AddAndInstall(c.ctx, pos[0], core.AddInstallOpts{
 		Add: ao, Mode: *mode, Threshold: *threshold, Review: *rev, ReviewOpts: core.ReviewOpts{Harness: *revHarness},
-		ForceInstall: *forceInstall, Install: io, Confirm: ttyConfirm,
+		ForceInstall: *forceInstall, Install: io, NoInstall: *noInstall, Confirm: ttyConfirm,
 	})
 	if perr := printOutcomes(c, ocs); perr != nil {
 		return perr
@@ -211,7 +223,7 @@ func outcomeStatus(ocs []core.AddOutcome) error {
 	held := 0
 	for _, o := range ocs {
 		switch o.Decision {
-		case core.DecisionInstalled, core.DecisionForced:
+		case core.DecisionInstalled, core.DecisionForced, core.DecisionApproved:
 		default:
 			held++
 			if o.Err != nil && util.CodeOf(o.Err) == util.ExitCancelled {
@@ -269,6 +281,11 @@ func printOutcomes(c *ctx, ocs []core.AddOutcome) error {
 			for _, g := range o.Installed {
 				c.printf("  %s %s %s %s %s\n", st.Green("installed"), st.Bold(g.Name), st.Dim("->"), g.Path, st.Dim("("+g.Mode+"; "+strings.Join(g.Harnesses, ", ")+")"))
 			}
+		case core.DecisionApproved:
+			c.printf("%s approved %q (not installed: %s)\n", st.Green("✔"), o.Name, o.NoInstallReason)
+			c.nextSteps("", "",
+				"skigard install "+o.Name+" --scope project --project DIR",
+				"skigard install "+o.Name+"   (global)")
 		case core.DecisionWarned:
 			c.printf("%s %q was NOT installed; it is still in quarantine.\n", st.Tag("33", "WARNING"), o.Name)
 			c.nextSteps("", "",
@@ -758,9 +775,9 @@ func cmdAdopt(c *ctx, args []string) error {
 			c.printf("  %s %s %s\n", st.Yellow("stale"), util.Clean(p), st.Dim("(copy install)"))
 		}
 		if len(o.Stale) > 0 {
-			fmt.Fprintf(c.errw, "%s copy installs of %q still hold the old version; run `skigard sync`\n", st.Yellow("note:"), q.Name)
+			fmt.Fprintf(c.errw, "%s copy installs of %q still hold the old version; run `skigard sync --installed`\n", st.Yellow("note:"), q.Name)
 		} else if len(o.Refreshed) > 0 {
-			fmt.Fprintf(c.errw, "%s run `skigard sync` to update the install records of %q\n", st.Yellow("note:"), q.Name)
+			fmt.Fprintf(c.errw, "%s run `skigard sync --installed` to update the install records of %q\n", st.Yellow("note:"), q.Name)
 		}
 		c.printf("\n")
 		return nil
@@ -1065,11 +1082,18 @@ func cmdInstall(c *ctx, args []string) error {
 
 func cmdSync(c *ctx, args []string) error {
 	fs := c.flags("sync")
+	installed := fs.Bool("installed", false, "refresh only the installs skigard already made (same paths, modes and scopes); creates none")
 	var o core.InstallOpts
 	var to string
 	installFlags(c, fs, &o, &to)
 	if _, err := parse(fs, args); err != nil {
 		return err
+	}
+	if *installed {
+		if f := conflicts(setFlags(fs), "to", "scope", "project", "copy", "include-unverified"); f != "" {
+			return util.Errf("--installed cannot be combined with --%s: it only refreshes existing installs", f)
+		}
+		o.InstalledOnly = true
 	}
 	if err := c.open(); err != nil {
 		return err

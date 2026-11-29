@@ -18,7 +18,8 @@ const (
 	DecisionNeedsApproval  = "needs-approval" // strict mode: left in quarantine for a human
 	DecisionWarned         = "warned"         // auto mode: below threshold or a hard stop; left in quarantine
 	DecisionForced         = "forced"         // installed with --force-install
-	DecisionApprovedOnly   = "approved"       // approved but installing failed; see AddOutcome.Err
+	DecisionApproved       = "approved"       // approved into skills/ and not installed (--no-install or install_on_add off)
+	DecisionApprovedOnly   = "install-failed" // approved but installing failed; see AddOutcome.Err
 	DecisionFailed         = "failed"         // an error stopped the skill before any decision; see AddOutcome.Err
 	reasonForceInstallNote = "forced install (--force-install)"
 )
@@ -40,6 +41,9 @@ type AddInstallOpts struct {
 	ForceInstall bool
 	// Install says where to install (Names and Plugin are ignored).
 	Install InstallOpts
+	// NoInstall approves into skills/ without installing, whatever the score. Effective no-install
+	// is this or the stored install_on_add being off. Anyone may set it: it only narrows.
+	NoInstall bool
 	// Confirm is the human confirmation used in strict mode. nil, or running
 	// inside an agent, leaves the skill in quarantine (needs-approval).
 	Confirm Confirmer
@@ -59,7 +63,9 @@ type AddOutcome struct {
 	Report    *scan.Report
 	Review    *review.Record
 	Installed []Installed
-	Notes     []string
+	// NoInstallReason is set when the skill was approved but not installed (DecisionApproved).
+	NoInstallReason string
+	Notes           []string
 	// Err is set when a human declined the strict prompt (util.Cancelled) or the install step failed after approval.
 	Err error
 }
@@ -277,11 +283,18 @@ func (a *App) decide(ctx context.Context, q *Quarantined, man *store.Manifest, m
 		return oc, nil
 	}
 
-	// Resolve targets before approving so a missing harness leaves the skill in quarantine.
+	// Without install, approval is the whole job: no harness is needed.
+	noInstall, reason := o.NoInstall, "--no-install"
+	if !noInstall && !man.Settings.EffectiveInstallOnAdd() {
+		noInstall, reason = true, "install_on_add is off"
+	}
 	iopts := o.Install
 	iopts.Names, iopts.Plugin = []string{name}, ""
-	if _, _, err := a.Targets(iopts); err != nil {
-		return oc, err
+	if !noInstall {
+		// Resolve targets before approving so a missing harness leaves the skill in quarantine.
+		if _, _, err := a.Targets(iopts); err != nil {
+			return oc, err
+		}
 	}
 	lock, err := store.LoadLock(a.Home)
 	if err != nil {
@@ -291,6 +304,10 @@ func (a *App) decide(ctx context.Context, q *Quarantined, man *store.Manifest, m
 		return oc, err
 	}
 	a.syncMarketplace(nil)
+	if noInstall {
+		oc.Decision, oc.NoInstallReason, oc.Installed = DecisionApproved, reason, []Installed{}
+		return oc, nil
+	}
 	oc.Decision = DecisionApprovedOnly
 	inst, notes, err := a.install(iopts)
 	oc.Installed, oc.Notes = inst, notes
@@ -347,7 +364,7 @@ func (a *App) updateAuto(ctx context.Context, man *store.Manifest, ls *store.Loc
 			if _, lerr = a.promote(meta, dir, q.Report, rev, ap, lock); lerr == nil {
 				a.syncMarketplace(man)
 				r.Applied = true
-				r.Note = fmt.Sprintf("updated and approved automatically (score %d/10, threshold %d); copy installs need `skigard sync`", sf.Score, th)
+				r.Note = fmt.Sprintf("updated and approved automatically (score %d/10, threshold %d); copy installs need `skigard sync --installed`", sf.Score, th)
 				return
 			}
 		}

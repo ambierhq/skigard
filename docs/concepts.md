@@ -76,7 +76,7 @@ The **mode** decides who acts on the score:
 - `auto` (default, threshold 7): `score >= threshold` with no hard stop is approved and installed with no prompt; otherwise it stays in quarantine with a warning.
 - `--force-install` (any mode): installs regardless, recorded as `mode = "forced"`, human terminal only.
 
-Settings live in `skigard.toml` and are managed with `skigard config get|set mode|threshold|auto_review|review_harness|marketplace`. `set` of `mode` and `threshold` needs a human terminal.
+Settings live in `skigard.toml` and are managed with `skigard config get|set mode|threshold|auto_review|review_harness|marketplace|install_on_add`. `set` of `mode`, `threshold` and `install_on_add true` needs a human terminal.
 `auto_review` (default on) runs a review during `add` and `update` with `settings.review_harness`, or else the first detected, verified reviewer (nothing is saved). That sends the skill to a model provider; `skigard config set auto_review false` stops it. `review_harness` is `auto` unless you pin one (`config set review_harness pi`; `auto` clears it); `config get review_harness` shows which one would run. If a default review fails to run, `add` does not auto-install the skill and `update` leaves the changed version in quarantine; with no verified reviewer detected, the review is skipped.
 
 **Terminal output.** On a terminal skigard colours its output and tidies it: tables for `list` and `plugin list`, grouped findings for `scan`, rendered Markdown for `show`, and a spinner with the elapsed time on stderr while a reviewer runs. Nothing changes when output goes to a pipe or a file, with `--json`, or with `NO_COLOR` set or `TERM=dumb`; `show --plain` and `scan --plain` force the plain text, and `scan --all` lists every finding instead of the folded summary. Text from a skill is escaped before it is styled.
@@ -119,7 +119,7 @@ skigard approve NAME   # human, real terminal; recorded as mode = "local" with a
 
 The quick path is `edit` → change → `adopt`. `adopt` decides exactly like `add`: it takes the mode, threshold and `auto_review` from your settings (`--mode`, `--threshold`, `--review`, `--review-harness` override them, and an agent cannot weaken them),
 and in `auto` mode a score at or above the threshold with no hard stop (scanner `block`, reviewer `fail`, incomplete coverage) and any required review done approves the edit at once, recorded as `mode = "auto"` with the `upstream_hash` kept.
-Symlink installs follow `skills/` and show it immediately; run `skigard sync` afterwards (`adopt` says so) to refresh the install records, which `verify` otherwise warns about, and to update copy installs. In `strict` mode, below the threshold, with a hard stop, or when a requested review did not run, `adopt` leaves the edit in quarantine, prints the reasons and the next steps,
+Symlink installs follow `skills/` and show it immediately; run `skigard sync --installed` afterwards (`adopt` reminds you) to refresh the install records, which `verify` otherwise warns about, and to update copy installs. (Plain `skigard sync` is a different job: it installs every approved skill at user scope, which is not what a fork you keep in one project wants.) In `strict` mode, below the threshold, with a hard stop, or when a requested review did not run, `adopt` leaves the edit in quarantine, prints the reasons and the next steps,
 and only a human `approve` finishes it. It never prompts, and there is no `--force-install`. The result of `merge` is never auto-approved by `adopt`: it prints `merge results need a human: skigard approve NAME`.
 
 The harness installs keep the approved version until you approve. While the working copy is open, `list`, `status` and `show` call it `editing`; `approve`, `review` and `update` refuse to touch it, and `skigard reject NAME` discards it.
@@ -148,6 +148,19 @@ When `update` later finds a new upstream version, it goes to quarantine and is n
 Both only write the merged tree into quarantine (the pristine upstream hash is kept for `upstream_hash`); then the normal scan, score, optional review and a human `approve` apply.
 `merge` never installs, never touches `skills/` or the lock, and is never part of `auto` mode. Merging is two-way (your copy against the new upstream; no stored base), so
 review the result with `skigard diff NAME`. Walkthrough: [customizing a skill](customizing-skills.md).
+
+## Install
+
+Approval and installation are two steps. `add` fetches, scans, scores, reviews and approves, and then installs into every detected, verified harness unless you said otherwise: `add --no-install` (the flag is allowed in an agent, and it is not combinable with `--to`, `--scope`, `--project`, `--copy`, `--include-unverified` or `--force-install`) or the `install_on_add` setting (default `true`; `skigard config set install_on_add false` makes every `add` behave that way, `config get install_on_add` prints it).
+
+`install_on_add` is a convenience default, not a security boundary. Setting it to `false` is allowed anywhere, including in an agent; setting it back to `true` is human-only (a terminal prompt, refused in a detected agent) because it widens what an agent's `add` can do. There is deliberately no `--install` override flag. `skigard install NAME` remains available to an agent for approved skills, and `install --plugin NAME --scope project --project DIR` puts a skill (or a group) only where a project needs it: project installs are copies in the project's harness directories (`.claude/skills`, `.agents/skills`).
+
+Two kinds of refresh, and they are not the same command:
+
+- `skigard sync --installed` refreshes only skills that already have an install record (same path, mode and scope): it writes new hash records and updates copy installs. It creates no new installs. It takes none of `--to`, `--scope`, `--project`, `--copy` or `--include-unverified`.
+- plain `skigard sync` installs **every** approved skill at user scope into the default harnesses. That is what a new machine needs after cloning the home, because the install records in `state/` are git-ignored; it also installs skills you only kept in one project globally.
+
+See [install a skill only into one project](project-installs.md).
 
 ## Harness
 

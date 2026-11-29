@@ -9,7 +9,10 @@ import (
 )
 
 // ConfigKeys are the settings `config get|set` manages.
-var ConfigKeys = []string{"mode", "threshold", "auto_review", "review_harness", "marketplace"}
+var ConfigKeys = []string{"mode", "threshold", "auto_review", "review_harness", "marketplace", "install_on_add"}
+
+// configKeyList is the list of keys in "unknown setting" errors.
+const configKeyList = "mode, threshold, auto_review, review_harness, marketplace or install_on_add"
 
 // ConfigGet returns the effective value of a setting, as text.
 func (a *App) ConfigGet(key string) (string, error) {
@@ -28,13 +31,16 @@ func (a *App) ConfigGet(key string) (string, error) {
 		return a.DefaultReviewHarness(man.Settings), nil
 	case "marketplace":
 		return strconv.FormatBool(man.Settings.EffectiveMarketplace()), nil
+	case "install_on_add":
+		return strconv.FormatBool(man.Settings.EffectiveInstallOnAdd()), nil
 	}
-	return "", util.Errf("unknown setting %q (want mode, threshold, auto_review, review_harness or marketplace)", util.Clean(key))
+	return "", util.Errf("unknown setting %q (want %s)", util.Clean(key), configKeyList)
 }
 
 // ConfigSet changes a setting. Changing mode or threshold decides how much an
 // agent may install on its own, so it needs a human: it is refused inside an
-// agent and requires confirm (the terminal prompt) to succeed.
+// agent and requires confirm (the terminal prompt) to succeed. install_on_add is
+// the same when set to true; set to false it only narrows and needs no human.
 func (a *App) ConfigSet(key, value string, confirm Confirmer) (old string, err error) {
 	unlock, err := a.Home.Lock()
 	if err != nil {
@@ -76,6 +82,13 @@ func (a *App) ConfigSet(key, value string, confirm Confirmer) (old string, err e
 		}
 		old = strconv.FormatBool(s.EffectiveMarketplace())
 		value = strconv.FormatBool(b)
+	case "install_on_add":
+		b, perr := strconv.ParseBool(value)
+		if perr != nil {
+			return "", util.Errf("install_on_add must be true or false")
+		}
+		old, human = strconv.FormatBool(s.EffectiveInstallOnAdd()), b
+		value = strconv.FormatBool(b)
 	case "review_harness":
 		// "auto" clears the saved choice so the first detected reviewer is used again.
 		old = a.DefaultReviewHarness(*s)
@@ -85,16 +98,16 @@ func (a *App) ConfigSet(key, value string, confirm Confirmer) (old string, err e
 			}
 		}
 	default:
-		return "", util.Errf("unknown setting %q (want mode, threshold, auto_review, review_harness or marketplace)", util.Clean(key))
+		return "", util.Errf("unknown setting %q (want %s)", util.Clean(key), configKeyList)
 	}
 	if human {
 		if v, ok := a.agentVar(); ok {
-			return "", util.Policyf("refusing to change %s: this looks like it is running inside an agent harness (%s). Changing the mode or threshold is a human step: run `skigard config set %s %s` in a normal terminal", key, v, key, value)
+			return "", util.Policyf("refusing to change %s: this looks like it is running inside an agent harness (%s). Changing %s is a human step: run `skigard config set %s %s` in a normal terminal", key, v, key, key, value)
 		}
 		if confirm == nil {
 			return "", util.Errf("config set %s needs an interactive confirmation", key)
 		}
-		if err := confirm("Change setting "+key+": "+old+" -> "+value+"\n(this decides what `skigard add` may install without asking you)", key); err != nil {
+		if err := confirm("Change setting "+key+": "+old+" -> "+value+"\n("+confirmWhy(key)+")", key); err != nil {
 			return "", err
 		}
 	}
@@ -114,6 +127,9 @@ func (a *App) ConfigSet(key, value string, confirm Confirmer) (old string, err e
 	case "marketplace":
 		on := value == "true"
 		s.Marketplace = &on
+	case "install_on_add":
+		on := value == "true"
+		s.InstallOnAdd = &on
 	}
 	if err := s.Validate(); err != nil {
 		return "", util.Errf("%v", err)
@@ -128,4 +144,12 @@ func (a *App) ConfigSet(key, value string, confirm Confirmer) (old string, err e
 		}
 	}
 	return old, nil
+}
+
+// confirmWhy says what a human is confirming, for the prompt.
+func confirmWhy(key string) string {
+	if key == "install_on_add" {
+		return "this decides whether `skigard add` installs into your agents"
+	}
+	return "this decides what `skigard add` may install without asking you"
 }

@@ -36,7 +36,7 @@ They see the scan, the review and the diff, then type the name. There is no `--y
 | Accept current low/medium findings | `skigard approve NAME --accept "reason"` |
 | Skills should auto-install from now on | `skigard config set mode auto`, `config set threshold 7` |
 
-After approval, install with `skigard install NAME` (or `skigard sync`). `approve` never installs.
+After approval, install with `skigard install NAME` (or into one project: `--scope project --project DIR`). `approve` never installs, and neither does plain `sync` unless the user wants every approved skill global; `skigard sync --installed` refreshes existing installs only.
 
 ## Report to the user
 

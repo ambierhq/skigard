@@ -25,7 +25,7 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 
 - [`init`](#skigard-init): create the skigard home directory and install the bundled skigard skill
 - [`detect`](#skigard-detect): list agent harnesses found on this machine
-- [`add`](#skigard-add): fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan
+- [`add`](#skigard-add): fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan, --no-install approves without installing
 - [`scan`](#skigard-scan): scan a skill
 - [`review`](#skigard-review): have an agent harness review a quarantined skill (advisory)
 - [`diff`](#skigard-diff): show quarantined changes against the approved version
@@ -38,8 +38,8 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 - [`update`](#skigard-update): re-fetch approved skills; changes go to quarantine
 - [`install`](#skigard-install): install approved skills into harnesses
 - [`uninstall`](#skigard-uninstall): remove skills installed by skigard
-- [`sync`](#skigard-sync): install every approved skill into the default harnesses
-- [`config`](#skigard-config): read or change mode, threshold, auto_review, review_harness and marketplace (set of mode/threshold is human only)
+- [`sync`](#skigard-sync): install every approved skill into the default harnesses; --installed only refreshes the installs skigard already made (creates none)
+- [`config`](#skigard-config): read or change mode, threshold, auto_review, review_harness, marketplace and install_on_add (turning mode, threshold or install_on_add on is human only)
 - [`verify`](#skigard-verify): check lock, store, installs and marketplace if built (CI-friendly)
 - [`lock`](#skigard-lock): upgrade lock entries to hash version 2 (only if the old hash still matches)
 - [`init-ci`](#skigard-init-ci): write a GitHub workflow that runs skigard verify
@@ -84,10 +84,10 @@ skigard detect [--all]
 
 ## skigard add
 
-Fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan.
+Fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan, --no-install approves without installing.
 
 ```
-skigard add SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--review] [--force-install] [--quarantine-only]
+skigard add SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--review] [--force-install] [--quarantine-only] [--no-install]
 ```
 
 | Flag | Description |
@@ -99,6 +99,7 @@ skigard add SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--r
 | `--include-unverified` | also install to harnesses whose paths are not verified |
 | `--mode STRING` | strict or auto (default: your setting; inside an agent only a stricter one than the setting is allowed) |
 | `--name STRING` | store the skill under this name |
+| `--no-install` | approve into skills/ but do not install (see install_on_add); needs no harness |
 | `--project STRING` | project root for --scope project (default: current directory) |
 | `--quarantine-only` | only fetch and scan; leave the skill in quarantine |
 | `--review` | run an advisory review before scoring (sends the skill to a model provider) |
@@ -264,10 +265,10 @@ skigard uninstall [NAME...]
 
 ## skigard sync
 
-Install every approved skill into the default harnesses.
+Install every approved skill into the default harnesses; --installed only refreshes the installs skigard already made (creates none).
 
 ```
-skigard sync
+skigard sync [--installed]
 ```
 
 | Flag | Description |
@@ -275,13 +276,14 @@ skigard sync
 | `--copy` | copy instead of symlink |
 | `--force` | replace an existing unmanaged skill (the old one is kept as a backup) |
 | `--include-unverified` | also install to harnesses whose paths are not verified |
+| `--installed` | refresh only the installs skigard already made (same paths, modes and scopes); creates none |
 | `--project STRING` | project root for --scope project (default: current directory) |
 | `--scope STRING` | user or project (default "user") |
 | `--to STRING` | comma-separated harness ids (default: detected, verified harnesses) |
 
 ## skigard config
 
-Read or change mode, threshold, auto_review, review_harness and marketplace (set of mode/threshold is human only).
+Read or change mode, threshold, auto_review, review_harness, marketplace and install_on_add (turning mode, threshold or install_on_add on is human only).
 
 ```
 skigard config get [KEY] | set KEY VALUE
@@ -289,8 +291,8 @@ skigard config get [KEY] | set KEY VALUE
 
 | Subcommand | Description |
 |---|---|
-| `get [KEY]` | print one setting, or all of them (keys: mode, threshold, auto_review, review_harness, marketplace) |
-| `set KEY VALUE` | change a setting (mode and threshold: human terminal only) |
+| `get [KEY]` | print one setting, or all of them (keys: mode, threshold, auto_review, review_harness, marketplace, install_on_add) |
+| `set KEY VALUE` | change a setting (turning mode, threshold or install_on_add on needs a human terminal) |
 
 ## skigard verify
 

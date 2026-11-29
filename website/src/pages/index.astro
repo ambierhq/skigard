@@ -35,7 +35,7 @@ const steps = [
   ["Score", "A safety score from 1 to 10, always with its reasons. Scanner blocks and failing reviews are hard stops."],
   ["Decide", "Auto mode installs at or above your threshold. Strict mode always asks you in a real terminal. Below the threshold the skill stays in quarantine until a human approves it, or forces the install, at a terminal."],
   ["Lock", "The decision is pinned to a content hash in skigard.lock, with its mode (human, auto, local or forced). Commit it."],
-  ["Install", "Link into every harness skigard finds. Drift is caught by verify."],
+  ["Install", "Link into every harness skigard finds, or none with add --no-install for a skill you only want in one project. Drift is caught by verify."],
 ];
 const features = [
   ["Approval needs a human at a terminal", "No --yes, no stdin or environment path, and skigard refuses approve, forced installs and mode changes inside the agent harnesses it can detect. A process that creates its own pseudo-terminal can still type the answer, so the gate stops accidents and ordinary prompt injection, not a determined agent. In auto mode an agent's add can install skills that clear your threshold. Signed approvals are planned."],

@@ -11,7 +11,7 @@ there is nothing left to compare against. skigard gives you a path that keeps bo
 ## 1. Edit a working copy
 
 ```sh
-skigard add github:microsoft/playwright-cli --skill playwright-cli   # approve as usual
+skigard add github:microsoft/playwright-cli --skill playwright-cli --no-install   # approve as usual, install nowhere yet
 skigard edit playwright-cli                # copies it to quarantine and prints the path
 $EDITOR <that path>/SKILL.md               # skigard never launches an editor or runs anything from the skill
 ```
@@ -40,7 +40,13 @@ Group the skill in a plugin and install it into one repository instead of your w
 skigard plugin create web-testing
 skigard plugin add web-testing playwright-cli
 skigard install --plugin web-testing --scope project --project .
+skigard uninstall playwright-cli          # if an earlier add already installed it globally
 ```
+
+A plugin groups skills; the scope lives on `install`. `skigard install --plugin web-testing` without
+`--scope project` still installs every skill in the group into all your harnesses. To keep that from
+happening on the next add, set it once with `skigard config set install_on_add false` (allowed anywhere; putting
+it back needs your terminal). See [install a skill only into one project](/skigard/docs/project-installs/).
 
 ## 4. Take upstream updates
 

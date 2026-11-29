@@ -35,6 +35,8 @@ This takes about a minute and ends with a skill pinned in your lockfile and inst
    ```
 
    Want a human to confirm every time? `skigard config set mode strict` (or `add --mode strict`). Want the old fetch-and-scan-only behaviour? `add --quarantine-only`.
+   Want it approved but not installed into any agent (a skill you will put into one project)? `add --no-install`, or once for every later add:
+   `skigard config set install_on_add false` (`skigard install` still works, also inside an agent). See [install a skill only into one project](project-installs.md).
    See [concepts](concepts.md#score-mode-and-threshold). The steps below are what to do when a skill stays in quarantine.
 
 5. **Get a second opinion.** `add` already asks an agent you have (the first detected, verified one) to read the skill with its tools off, unless you ran `skigard config set auto_review false`. That sends the skill to that harness's model provider. It is advisory and can only add doubt. Run it by hand, or choose the harness, here.
@@ -66,12 +68,14 @@ This takes about a minute and ends with a skill pinned in your lockfile and inst
 
    **Noisy but trusted source?** If a source you trust keeps tripping the same `medium` or `low` rule, a human can stop it being reported with `skigard allow add SOURCE RULE... --reason "..."` (see `skigard allow list`, `skigard allow remove`). You confirm by typing `allow` at a terminal; an agent cannot do it, and `high` and `critical` rules can never be allowed. Suppressed findings are still counted in the scan output.
 
-7. **Install into every detected agent.** (Already done by `add` when the skill cleared the threshold; run it for skills you approved by hand.)
+7. **Install into every detected agent.** (Already done by `add` when the skill cleared the threshold and `install_on_add` is on; run it for skills you approved by hand, or that you added with `--no-install`.)
 
    ```sh
    skigard install hello-skill
    skigard verify
    ```
+
+   For one project only, use `skigard install NAME --scope project --project DIR` instead: it copies into that project's `.claude/skills` and `.agents/skills`. See [project installs](project-installs.md).
 
    `verify` re-checks the lockfile, the approved store, the installs and, if you built one, the marketplace. It exits 1 on any drift. Run it in [CI](ci.md).
 
@@ -91,13 +95,14 @@ The full walkthrough, with a plugin installed into one project, is in [Customizi
 ## Where things are
 
 Everything lives under `~/.config/skigard` (`%APPDATA%\skigard` on Windows), or wherever `SKIGARD_HOME` points. Keep it in a private git
-repository with `skigard init --git`. On another machine, clone it there and run `skigard sync`. Layout and file formats:
+repository with `skigard init --git`. On another machine, clone it there and run `skigard sync`, which installs every approved skill at user scope into the default harnesses (a fresh clone has no install records, so nothing else would install them; it also installs project-only skills globally). To refresh only installs that already have a record, run `skigard sync --installed`. Layout and file formats:
 [concepts](concepts.md) and [lockfile](lockfile.md).
 
 ## Next
 
 - [Concepts](concepts.md): quarantine, scan, review, approve, lockfile, harnesses.
 - [Customizing a skill](customizing-skills.md): edit, adopt, update and merge.
+- [Install a skill only into one project](project-installs.md): keep a skill out of your whole machine.
 - [The bundled skigard skill](bundled-skill.md): what `init` installs for your agents.
 - [Command reference](commands.md).
 - [Using skigard in CI](ci.md).

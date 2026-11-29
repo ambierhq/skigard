@@ -267,7 +267,7 @@ func (a *App) Doctor() []Check {
 		}
 	}
 	if broken > 0 {
-		add("installs", "fail", fmt.Sprintf("%d broken symlink(s)", broken), "skigard sync")
+		add("installs", "fail", fmt.Sprintf("%d broken symlink(s)", broken), "skigard sync --installed")
 	} else {
 		add("installs", "pass", fmt.Sprintf("%d install(s) recorded", len(st.Installs)), "")
 	}

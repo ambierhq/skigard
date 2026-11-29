@@ -293,13 +293,13 @@ func TestAdoptAutoApprovedOutput(t *testing.T) {
 	appendTo(t, filepath.Join(home, "skills", "demo", "SKILL.md"), "mine\n")
 	code, out, errs := run(t, home, "adopt", "demo")
 	// Installs are symlinks on POSIX (refreshed) and copies on Windows (stale).
-	wantErr := "note: run `skigard sync` to update the install records of \"demo\"\n"
+	wantErr := "note: run `skigard sync --installed` to update the install records of \"demo\"\n"
 	wants := []string{
 		"\nsafety score: 10/10 (higher is safer; ok; threshold 7; mode auto)\n  - no findings\n\n✔ approved automatically (recorded in the lock as mode = auto)\n  refreshed ",
 		"(symlink to skills/; shows the new version)\n\n",
 	}
 	if runtime.GOOS == "windows" {
-		wantErr = "note: copy installs of \"demo\" still hold the old version; run `skigard sync`\n"
+		wantErr = "note: copy installs of \"demo\" still hold the old version; run `skigard sync --installed`\n"
 		wants = []string{
 			"\nsafety score: 10/10 (higher is safer; ok; threshold 7; mode auto)\n  - no findings\n\n✔ approved automatically (recorded in the lock as mode = auto)\n  stale ",
 			"(copy install)\n\n",

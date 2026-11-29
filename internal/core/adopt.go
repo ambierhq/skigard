@@ -260,7 +260,7 @@ type AdoptOutcome struct {
 	Q *Quarantined
 	AddOutcome
 	// Refreshed lists symlink installs of the skill, which follow skills/ and now show
-	// the new version; Stale lists copy installs, which need `skigard sync`.
+	// the new version; Stale lists copy installs, which need `skigard sync --installed`.
 	Refreshed, Stale []string
 }
 

@@ -161,4 +161,13 @@ export HOME="$W/user3"; mkdir -p "$HOME/.claude"
 "$BIN" verify --home "$W/b1" >/dev/null || fail "verify after the bundled install"
 "$BIN" init --no-skills --home "$W/b2" >/dev/null
 [ ! -e "$W/b2/skigard.lock" ] || fail "--no-skills still approved the bundled skill"
+# 10. add --no-install approves a clean skill into skills/ and installs nothing, even with a harness present
+"$BIN" init --no-skills --home "$W/noinst" >/dev/null
+"$BIN" config set auto_review false --home "$W/noinst" >/dev/null
+"$BIN" harness add --home "$W/noinst" --id fake --name Fake --global "$W/fake4/skills" >/dev/null
+out=$("$BIN" add "$W/src/good" --home "$W/noinst" --no-install 2>&1) || fail "add --no-install: $out"
+[[ "$out" == *'approved "good" (not installed: --no-install)'* ]] || fail "add --no-install output: $out"
+[ -e "$W/fake4/skills/good" ] && fail "add --no-install installed the skill"
+[ -f "$W/noinst/skills/good/SKILL.md" ] || fail "add --no-install did not approve the skill"
+"$BIN" verify --home "$W/noinst" >/dev/null || fail "verify after add --no-install"
 echo "e2e ok"
