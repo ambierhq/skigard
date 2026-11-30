@@ -5,6 +5,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
 ### Added
 
 - **`skigard add SOURCE --no-install` approves a skill and installs it nowhere.** The pipeline is the same (fetch to quarantine, scan, review, score, mode and threshold decide) and the decision is recorded in the lock as usual, but nothing is linked into a harness: the output says `approved` and exits 0. The skill waits in `skills/` for `skigard install NAME` or `skigard install NAME --scope project --project DIR`. It cannot be combined with `--to`, `--scope`, `--project`, `--copy`, `--include-unverified` or `--force-install` (a usage error), and it is always allowed inside an agent, which only gets less reach. See `docs/project-installs.md`.
@@ -213,7 +215,8 @@ publisher step (a templating error in the token settings, fixed in #26), so the 
   winget step timed out; the Homebrew formula was pushed by hand too. The workflow now does both in separate jobs.
 - The `v0.1.1` build provenance attestations were added after the release (`gh attestation verify ... --repo ambierhq/skigard` works). Checksums are signed with cosign.
 
-[Unreleased]: https://github.com/ambierhq/skigard/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ambierhq/skigard/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/ambierhq/skigard/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ambierhq/skigard/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ambierhq/skigard/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ambierhq/skigard/compare/v0.2.0...v0.3.0
