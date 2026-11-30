@@ -18,7 +18,7 @@ type subcommand struct{ name, args, summary string }
 var groups = map[string][]subcommand{
 	"config": {
 		{"get", "[KEY]", "print one setting, or all of them (keys: " + strings.Join(core.ConfigKeys, ", ") + ")"},
-		{"set", "KEY VALUE", "change a setting (mode and threshold: human terminal only)"},
+		{"set", "KEY VALUE", "change a setting (turning mode, threshold or install_on_add on needs a human terminal)"},
 	},
 	"lock": {
 		{"upgrade", "[NAME...]", "upgrade lock entries to hash version 2 (only if the old hash still matches)"},

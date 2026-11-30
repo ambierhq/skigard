@@ -8,7 +8,8 @@
 | Context cost of approved skills | `skigard stats --tokens` |
 | Check upstream for all skills | `skigard update` |
 | Check one skill | `skigard update NAME` |
-| Install approved skills everywhere | `skigard sync` |
+| Install approved skills everywhere | `skigard sync` (installs every approved skill at user scope) |
+| Refresh installs that already exist | `skigard sync --installed` (creates none) |
 | Remove from agents, keep approved | `skigard uninstall NAME` |
 | Remove an install the user changed | `skigard uninstall NAME --force` |
 | Discard a held skill | `skigard reject NAME` |
@@ -19,7 +20,7 @@
 
 ## Second machine
 
-Keep the home in a private git repo (`skigard init --git`, then commit `skigard.lock` and `skills/`). On the other machine clone it to `~/.config/skigard` and run `skigard sync`. Run `skigard verify` to confirm the hashes match.
+Keep the home in a private git repo (`skigard init --git`, then commit `skigard.lock` and `skills/`). On the other machine clone it to `~/.config/skigard` and run `skigard sync`: install records are git-ignored, so a fresh clone has none and plain `sync` installs every approved skill at user scope. It also installs skills the user had kept in one project only; `sync --installed` refreshes existing installs and creates nothing. Run `skigard verify` to confirm the hashes match.
 
 ## Other agents
 

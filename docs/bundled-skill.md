@@ -10,7 +10,7 @@ The skill is not copied in quietly. It goes through the same pipeline as any `ad
 
 1. It is written to a private temporary directory under the home and added to quarantine, then scanned and scored.
 2. The stored mode and threshold decide. In `auto` mode (the default) a score at or above the threshold installs it, recorded in the lock as `mode = "auto"`. In `strict` mode it waits in quarantine for `skigard approve skigard`.
-3. It is installed into the detected, verified agent harnesses, like any other skill.
+3. It is installed into the detected, verified agent harnesses, like any other skill. With `settings.install_on_add` off it is approved and installed nowhere: run `skigard install skigard`.
 
 Differences from a normal `add`:
 

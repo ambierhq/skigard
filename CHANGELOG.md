@@ -5,6 +5,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`skigard add SOURCE --no-install` approves a skill and installs it nowhere.** The pipeline is the same (fetch to quarantine, scan, review, score, mode and threshold decide) and the decision is recorded in the lock as usual, but nothing is linked into a harness: the output says `approved` and exits 0. The skill waits in `skills/` for `skigard install NAME` or `skigard install NAME --scope project --project DIR`. It cannot be combined with `--to`, `--scope`, `--project`, `--copy`, `--include-unverified` or `--force-install` (a usage error), and it is always allowed inside an agent, which only gets less reach. See `docs/project-installs.md`.
+- **`settings.install_on_add`** (default `true`) makes every `add` behave as `--no-install` when set to `false` (`skigard config set install_on_add false`; `config get install_on_add` prints it). Setting it to `false` is allowed anywhere, including in a detected agent; setting it back to `true` needs a human terminal and is refused in an agent, like `mode` and `threshold`, because it widens what a later `add` installs. It is a convenience default, not a security boundary: `skigard install` stays available to agents for approved skills, and there is deliberately no `--install` flag to override it per run.
+- **`skigard sync --installed` refreshes only skills that already have an install record** (same path, same mode, same scope): it writes new hash records and updates copy installs, and creates no new installs. It cannot be combined with `--to`, `--scope`, `--project`, `--copy` or `--include-unverified`. After `adopt` or `approve` this is the refresh you want, and it no longer installs a project-only skill globally.
+
+### Changed
+
+- **Upgrade notes.** Plain `skigard sync` is unchanged and still installs every approved skill at user scope into the default harnesses. That is what a new machine needs after cloning the home (the install records in `state/` are git-ignored), and it also installs skills you had kept in one project globally; use `skigard sync --installed` to refresh existing installs only. `adopt`, `verify` and the troubleshooting docs now point at `sync --installed`.
+- **`add --json` `decision` values.** `approved` now means "approved into `skills/`, not installed" (`--no-install` or `install_on_add` off). The value that used to mean "approved but the install step failed" is now `install-failed`. Scripts that matched the old `approved` for a failed install should match `install-failed`.
+
 ## [0.5.0] - 2026-11-28
 
 ### Added

@@ -44,7 +44,7 @@ skigard puts a check in front of that: **fetch to quarantine, scan, agent review
 | An agent can install more skills | `approve`, `--force-install` and changing `mode`/`threshold` need a human at a terminal, and agents skigard can detect are refused. In `auto` mode an agent's `add` can still install skills that clear your threshold, and the lock records it |
 | You want to change a skill | `skigard edit` copies it to a working copy, `adopt` scans and records your edit as a local fork, and `update` never replaces it; `merge` brings new upstream changes in ([guide](docs/customizing-skills.md)) |
 | A skill changes silently on update | Changes are re-scored; in `auto` mode only a skill that clears the threshold and does not score lower than before is installed, otherwise it goes back to quarantine with a diff |
-| Each agent has its own skills folder | Installs once into every detected harness (Claude Code, Pi, Codex, Cursor, Gemini CLI, OpenCode and 72 more of the 78 in the registry; only 3 are verified) |
+| Each agent has its own skills folder | Installs once into every detected harness (Claude Code, Pi, Codex, Cursor, Gemini CLI, OpenCode and 72 more of the 78 in the registry; only 3 are verified), or into none with `add --no-install` / `install_on_add` and then one project ([guide](docs/project-installs.md)) |
 | No way to notice drift | `skigard verify` fails CI if the lock, the store or the installs change |
 
 <picture>
@@ -112,7 +112,8 @@ skigard verify                                                         # CI-frie
 ```
 
 `add` runs the whole pipeline in one step. What happens next depends on the mode and the score (below). If a skill is held in
-quarantine you get a warning with the reasons and the exact commands to continue (or use `--quarantine-only` to stop after the scan):
+quarantine you get a warning with the reasons and the exact commands to continue (or use `--quarantine-only` to stop after the scan,
+or `--no-install` to approve it into the lock and install it into no harness):
 
 ```sh
 skigard review hello-skill                                             # second opinion from pi / claude / omp (asks which; `add` already ran it by default)
@@ -134,11 +135,11 @@ Large skills can produce hundreds of findings; read the verdict and the counts f
 [Getting started](docs/getting-started.md); changing a skill you approved is covered in [Customizing a skill](docs/customizing-skills.md).
 
 Update later: `skigard update` re-fetches approved skills; in `auto` mode a changed skill that clears the threshold (and does not score lower than before) is installed, anything else goes back to quarantine with a diff.
-New machine: clone your home repository to `~/.config/skigard` and run `skigard sync`.
+New machine: clone your home repository to `~/.config/skigard` and run `skigard sync`. Plain `sync` installs every approved skill at user scope into the default harnesses, which is what a fresh clone needs (install records live in the git-ignored `state/`), and it also installs project-only skills globally; `skigard sync --installed` only refreshes installs that already have a record.
 
 ### Modes, threshold and the safety score
 
-`skigard add SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--review] [--force-install] [--quarantine-only] [--to IDS] [--scope user|project] [--copy] [--json]`
+`skigard add SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--review] [--force-install] [--quarantine-only] [--no-install] [--to IDS] [--scope user|project] [--copy] [--json]`
 
 | Mode | What `add` does |
 |---|---|
@@ -146,8 +147,10 @@ New machine: clone your home repository to `~/.config/skigard` and run `skigard 
 | `auto` (default) | If `score >= threshold` and there is no hard stop, approves and installs with no prompt. Otherwise the skill stays in quarantine with a warning, the reasons and the exact commands to continue. |
 | any mode + `--force-install` | Installs no matter what, recorded in the lock as `mode = "forced"`. Needs a human at a terminal: refused inside a detected agent. |
 
+`add --no-install` runs the same pipeline and approvals but installs into no harness: the skill is approved into `skills/` and the lock and prints `approved`, so it can go into one project later with `skigard install --scope project`. It cannot be combined with `--to`, `--scope`, `--project`, `--copy`, `--include-unverified` or `--force-install`, and the flag itself is always allowed inside an agent (the mode and threshold still decide who approves). `config set install_on_add false` makes it the default for every `add` (see [Configuration](#configuration)); there is no `--install` to undo it per run.
+
 The default threshold is `7`. Set them with `skigard config set mode strict`, `skigard config set threshold 8`, `skigard config set auto_review false`
-(`config get` reads them; `auto_review` is on by default, so a review sends the skill to the model provider of the first detected verified reviewer harness; turn it off to stop that). `config set` of `mode` and `threshold` needs a human terminal and is refused in an agent.
+(`config get` reads them; `auto_review` is on by default, so a review sends the skill to the model provider of the first detected verified reviewer harness; turn it off to stop that). `config set` of `mode`, `threshold` and `install_on_add true` needs a human terminal and is refused in an agent.
 Inside an agent, `--mode` and `--threshold` may only make things stricter than the stored setting; a human may pass anything.
 
 The scanner prints a **risk** from 0 to 100 (**higher is riskier**); the **safety score** runs from 1 to 10, where **10 means no concern** (**higher is safer**). It is a heuristic and is always printed with its reasons, never alone.
@@ -168,24 +171,28 @@ Settings live in the `[settings]` table of `skigard.toml` and are read and chang
 | `marketplace` | `true`, `false` | `false` | keep `marketplace/` rebuilt after every approval and plugin change, and make `verify` require it (`config set marketplace true` builds it now; `false` leaves the directory) |
 | `auto_review` | `true`, `false` | `true` | run the agent review on every `add` and `update` with the saved `review_harness`, else the first detected verified reviewer (sends the skill to a model provider) |
 | `review_harness` | `auto` or a harness id (`claude-code`, `pi`, `omp`, ...) | `auto` | the reviewer: `auto` uses the first detected, verified one; `config get review_harness` shows what would run |
+| `install_on_add` | `true`, `false` | `true` | whether `add` installs into the detected harnesses; `false` makes every `add` behave as `--no-install` (a default, not a boundary: `skigard install` still works, including in an agent). `set true` needs a human terminal and is refused in an agent; `set false` is allowed anywhere |
 
 ```sh
 skigard config get                      # show all settings
 skigard config set mode strict          # human approval for everything
 skigard config set threshold 8
 skigard config set auto_review false
+skigard config set install_on_add false # approve on add, install separately
 ```
 
 Output is coloured and tidied (tables, grouped scan findings, rendered `show`) only on a terminal. Pipes, files, `--json`, `--plain` (on `show` and `scan`) and `NO_COLOR` stay plain text, and everything from a skill is escaped first. While a reviewer runs on a terminal, a spinner with the elapsed time is drawn on stderr.
 
-Per run, `add` takes `--mode`, `--threshold`, `--review`, `--quarantine-only` and `--force-install` (human terminal only). `config set mode|threshold` also needs a human terminal.
+Per run, `add` takes `--mode`, `--threshold`, `--review`, `--quarantine-only`, `--no-install` and `--force-install` (human terminal only). `config set mode|threshold` and `config set install_on_add true` also need a human terminal.
+
+Installing a skill only where a project needs it (nothing global) is a setting plus `install --scope project`: see [Install a skill only into one project](docs/project-installs.md).
 
 ## How to use
 
 | Command | What it does |
 |---|---|
 | `init [--git] [--no-skills]`, `detect [--all]` | create the home and, on a new one, install the [bundled `skigard` skill](docs/bundled-skill.md) through the normal add pipeline (`--no-skills` skips it); list harnesses (`installed`, `configured`, `absent`) |
-| `add SOURCE [--skill N \| --all] [--mode M] [--threshold N] [--review] [--force-install] [--quarantine-only]` | fetch, scan, score and (per mode) install; `--quarantine-only` stops after the scan. `SOURCE`: `github:owner/repo[/path][@ref]`, `owner/repo`, a github.com URL, or a local path (recorded as `source = "local"` with no path: an original with no upstream) |
+| `add SOURCE [--skill N \| --all] [--mode M] [--threshold N] [--review] [--force-install] [--quarantine-only] [--no-install]` | fetch, scan, score and (per mode) install; `--quarantine-only` stops after the scan; `--no-install` approves but installs into no harness (decided by `install_on_add` too; no `--to`/`--scope`/`--project`/`--copy`/`--include-unverified`/`--force-install` with it). `SOURCE`: `github:owner/repo[/path][@ref]`, `owner/repo`, a github.com URL, or a local path (recorded as `source = "local"` with no path: an original with no upstream) |
 | `scan NAME\|PATH [--format text\|json\|sarif] [--fail-on LEVEL] [--plain] [--all]` | deterministic scan; repeated low findings are folded into one line with a count (every medium and above is listed), coloured on a terminal; `--all` lists every finding, `--json` is always complete |
 | `review NAME [--harness ID \| --manual]` | advisory agent review ([how it works](docs/review.md)) |
 | `edit NAME` | copy an approved skill into quarantine as an editable working copy (`skills/` is read-only and untouched) |
@@ -194,11 +201,11 @@ Per run, `add` takes `--mode`, `--threshold`, `--review`, `--quarantine-only` an
 | `approve NAME [--override --reason R] [--accept R]` | **human only** (records `mode = "human"`, or `local` for an adopted edit) |
 | `merge NAME [--pick \| --with HARNESS] [--note TEXT]` | bring the new upstream version of a locally edited skill into your copy, staged in quarantine; `--pick` is a hunk picker on `/dev/tty` (human only), `--with` has a verified reviewer harness (claude-code, pi, omp) merge, confined like a review and sending the files to its provider. Never auto-approved ([guide](docs/customizing-skills.md)) |
 | `allow add SOURCE\|SKILL RULE... --reason R`, `allow list`, `allow remove SOURCE [RULE...]` | **human only**: stop reporting medium/low scanner rules for one source; high and critical are never hidden |
-| `config get\|set mode\|threshold\|auto_review\|review_harness\|marketplace` | read or change settings; `set` of `mode`/`threshold` is human only |
+| `config get\|set mode\|threshold\|auto_review\|review_harness\|marketplace\|install_on_add` | read or change settings; `set` of `mode`/`threshold` and `install_on_add true` is human only |
 | `reject NAME` | delete from quarantine |
 | `rename OLD NEW` | rename an approved skill in place: `skills/`, `reviews/`, the lock entry, every install and plugin membership move; hash and approval are unchanged and nothing is re-scanned. Refused inside an agent (it moves live installs); `SKILL.md` keeps its `name:` ([guide](docs/customizing-skills.md#renaming-a-skill)) |
 | `update [NAME...]` | re-fetch approved skills; changes go to quarantine (a locally edited skill is compared with its `upstream_hash` and never auto-approved over your edits). A skill added from a local path has no upstream and is skipped with a note; use `edit` + `adopt`, or `add PATH --force` |
-| `install NAME... [--to IDS] [--scope user\|project] [--copy]`, `uninstall`, `sync` | put approved skills into harnesses, remove them, or install everything approved |
+| `install NAME... [--to IDS] [--scope user\|project] [--copy]`, `uninstall`, `sync [--installed]` | put approved skills into harnesses, remove them, or install everything approved: plain `sync` installs every approved skill at user scope (for a new machine after cloning the home, and it also installs project-only skills globally), while `sync --installed` only refreshes installs that already have a record ([project installs](docs/project-installs.md)) |
 | `verify [--strict] [--require-human]` | lock, store, installs and marketplace (if `marketplace/` exists) agree (exit 1 if not); `--strict` also fails on warnings, including a still-writable approved skill; `--require-human` also fails on any `auto` or `forced` approval |
 | `list`, `show [--plain]`, `status`, `doctor`, `stats --tokens` | inspect (`list`, `show` and `status` show approval mode and score; `show` renders the Markdown on a terminal, `--plain` prints it raw) |
 | `plugin create\|add\|remove\|delete\|show\|list`, `marketplace build\|check` | group skills (`install --plugin NAME`); optionally generate a Claude Code / OMP marketplace to publish them (opt-in: `config set marketplace true` keeps it in sync) |
@@ -217,7 +224,7 @@ Full reference: [docs/commands.md](docs/commands.md) (generated from the CLI).
 3. **Score** 1 to 10 with reasons. A `block` verdict or a failing review is a hard stop.
 4. **Decide**: `strict` asks you on `/dev/tty`; `auto` installs at or above the threshold with no hard stop and otherwise keeps the skill in quarantine. `--force-install` overrides, for a human only.
    With `approve`, you see the scan, the review and the diff, and type the skill name; a block or failing review needs `--override --reason "..."`, which is recorded forever.
-5. **Install** refuses anything whose hash no longer matches the lock. The lock records the mode (`human`, `auto`, `forced`), score and threshold.
+5. **Install**: into every detected, verified harness unless you passed `--no-install` or set `install_on_add false`, in which case the approved skill waits in `skills/` until `skigard install` puts it somewhere (for example one project). It refuses anything whose hash no longer matches the lock. The lock records the mode (`human`, `auto`, `forced`), score and threshold.
 
 ### Where things live
 

@@ -47,7 +47,7 @@ func init() {
 	commands = []command{
 		{"init", "[--git] [--no-skills]", "create the skigard home directory and install the bundled skigard skill", cmdInit},
 		{"detect", "[--all]", "list agent harnesses found on this machine", cmdDetect},
-		{"add", "SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--review] [--force-install] [--quarantine-only]", "fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan", cmdAdd},
+		{"add", "SOURCE [--skill N | --all] [--mode strict|auto] [--threshold N] [--review] [--force-install] [--quarantine-only] [--no-install]", "fetch, scan, score and (per mode) install a skill; --quarantine-only stops after the scan, --no-install approves without installing", cmdAdd},
 		{"scan", "NAME|PATH [--format text|json|sarif]", "scan a skill", cmdScan},
 		{"review", "NAME [--harness ID | --manual]", "have an agent harness review a quarantined skill (advisory)", cmdReview},
 		{"diff", "NAME", "show quarantined changes against the approved version", cmdDiff},
@@ -60,8 +60,8 @@ func init() {
 		{"update", "[NAME...]", "re-fetch approved skills; changes go to quarantine", cmdUpdate},
 		{"install", "NAME... | --plugin P", "install approved skills into harnesses", cmdInstall},
 		{"uninstall", "[NAME...]", "remove skills installed by skigard", cmdUninstall},
-		{"sync", "", "install every approved skill into the default harnesses", cmdSync},
-		{"config", "get [KEY] | set KEY VALUE", "read or change mode, threshold, auto_review, review_harness and marketplace (set of mode/threshold is human only)", cmdConfig},
+		{"sync", "[--installed]", "install every approved skill into the default harnesses; --installed only refreshes the installs skigard already made (creates none)", cmdSync},
+		{"config", "get [KEY] | set KEY VALUE", "read or change mode, threshold, auto_review, review_harness, marketplace and install_on_add (turning mode, threshold or install_on_add on is human only)", cmdConfig},
 		{"verify", "[--strict] [--require-human]", "check lock, store, installs and marketplace if built (CI-friendly)", cmdVerify},
 		{"lock", "upgrade|protect [NAME...]", "upgrade lock entries to hash version 2 (only if the old hash still matches)", cmdLock},
 		{"init-ci", "[--version X.Y.Z] [--action-sha SHA]", "write a GitHub workflow that runs skigard verify", cmdInitCI},
@@ -131,6 +131,23 @@ func usage(w io.Writer) {
 }
 
 // flags creates a FlagSet with the flags every command shares.
+// setFlags names the flags the user typed (flag.Visit), so defaults are not mistaken for choices.
+func setFlags(fs *flag.FlagSet) map[string]bool {
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	return set
+}
+
+// conflicts returns the first of names that was typed, or "".
+func conflicts(set map[string]bool, names ...string) string {
+	for _, n := range names {
+		if set[n] {
+			return n
+		}
+	}
+	return ""
+}
+
 func (c *ctx) flags(name string) *flag.FlagSet {
 	fs := flag.NewFlagSet("skigard "+name, flag.ContinueOnError)
 	// -h/--help prints usage to stdout; a parse error prints the message and

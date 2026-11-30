@@ -32,7 +32,7 @@ go install github.com/ambierhq/skigard/cmd/skigard@latest
   the installer verify the SHA-256 of what they download.
 - `approve` reads the console (`CONIN$`), so it works with redirected streams and refuses without a console.
 - Automated `review` is disabled on Windows; use `skigard review NAME --manual` or run skigard in WSL.
-- Installs are copies, not symlinks. Run `skigard sync` after approving a new version.
+- Installs are copies, not symlinks. Run `skigard sync --installed` after approving a new version (plain `skigard sync` installs every approved skill at user scope).
 - Files live in `%APPDATA%\skigard` and `%LOCALAPPDATA%\skigard`.
 
 Details and caveats: [Windows notes](../windows.md). Next: [Getting started](../getting-started.md).

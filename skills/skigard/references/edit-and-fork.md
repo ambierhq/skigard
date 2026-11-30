@@ -7,7 +7,7 @@ skigard edit NAME          # working copy in quarantine; prints the path
 # change the files there
 skigard diff NAME          # your edit against the approved version
 skigard adopt NAME         # scan and score; auto mode approves if above threshold
-skigard sync               # refresh install records
+skigard sync --installed   # refresh install records (plain sync installs every approved skill globally)
 ```
 
 If `adopt` holds it: the user runs `skigard approve NAME`. It is then recorded as `mode = local` with an `upstream_hash`.

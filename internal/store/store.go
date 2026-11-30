@@ -158,6 +158,9 @@ type Settings struct {
 	AutoReview *bool `toml:"auto_review,omitempty"`
 	// Marketplace keeps marketplace/ in sync automatically and makes verify require it. Nil means off.
 	Marketplace *bool `toml:"marketplace,omitempty"`
+	// InstallOnAdd lets `add` install an approved skill into the agent harnesses. Nil means on (see
+	// EffectiveInstallOnAdd). Turning it off only narrows; turning it on is a human step.
+	InstallOnAdd *bool `toml:"install_on_add,omitempty"`
 }
 
 // Modes and defaults for Settings.
@@ -211,6 +214,11 @@ func (s Settings) EffectiveAutoReview() bool {
 // EffectiveMarketplace is Marketplace, or false when unset.
 func (s Settings) EffectiveMarketplace() bool {
 	return s.Marketplace != nil && *s.Marketplace
+}
+
+// EffectiveInstallOnAdd is InstallOnAdd, or true when unset.
+func (s Settings) EffectiveInstallOnAdd() bool {
+	return s.InstallOnAdd == nil || *s.InstallOnAdd
 }
 
 // Validate checks mode and threshold.

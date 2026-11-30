@@ -6,7 +6,15 @@ Start with `skigard doctor` (checks the environment) and `skigard status` (summa
 
 `approve` reads the terminal device only: `/dev/tty` on Linux and macOS, the console (`CONIN$`) on Windows. It fails in CI, cron, containers without
 `-it`, and when stdin is a pipe with no controlling terminal. Run it from an interactive terminal. It also refuses when it detects that it is
-running inside an agent harness it can detect (for example Claude Code); open your own terminal window. This cannot be disabled. (Detection is best effort; see [the pseudo-terminal case](threat-model.md#the-pseudo-terminal-case).) The same goes for `add --force-install` and `config set mode|threshold`.
+running inside an agent harness it can detect (for example Claude Code); open your own terminal window. This cannot be disabled. (Detection is best effort; see [the pseudo-terminal case](threat-model.md#the-pseudo-terminal-case).) The same goes for `add --force-install`, `config set mode|threshold` and `config set install_on_add true`.
+
+## A skill is installed globally and I only want it in a project
+
+`add` installs into every detected harness by default. Remove that install with `skigard uninstall NAME` (the approval and the lock entry stay), then put it where you want it: `skigard install NAME --scope project --project DIR`. For the next time, use `skigard add SOURCE --no-install` or set the default once with `skigard config set install_on_add false` (allowed anywhere, including in an agent; `config set install_on_add true` puts it back and needs your terminal). Note that `skigard install --plugin NAME` without `--scope project` still installs the whole group into every harness. See [project installs](project-installs.md).
+
+## `sync` installed everything
+
+Plain `skigard sync` installs **every** approved skill at user scope into the default harnesses. That is its job on a fresh clone of your home (the install records in `state/` are git-ignored), and it also installs skills you had only put in one project. To refresh installs that already exist and create nothing, run `skigard sync --installed` instead. To undo it, `skigard uninstall NAME` for each skill you did not want globally, then `skigard install NAME --scope project --project DIR` where it belongs.
 
 ## `add` left the skill in quarantine
 
@@ -36,7 +44,7 @@ approved skills read-only (permissions only; content, hashes and the lock are un
 
 ## `verify` warns that an install "was installed from an older approved version"
 
-A skill changed (`update`, `adopt`, `merge` then `approve`) and the install records still hold the old hash. Symlink installs already show the new version; copy installs (always on Windows, and project scope) do not. Run `skigard sync` for user-scope installs; project installs need `skigard install NAME --scope project --project DIR --force`.
+A skill changed (`update`, `adopt`, `merge` then `approve`) and the install records still hold the old hash. Symlink installs already show the new version; copy installs (always on Windows, and project scope) do not. Run `skigard sync --installed`, which refreshes the installs skigard recorded, user or project scope (plain `sync` would also install every approved skill you never installed); for a project copy you can also repeat `skigard install NAME --scope project --project DIR --force`, which keeps a backup.
 
 ## `adopt` says "no changes", or `edit` left a working copy
 
@@ -69,7 +77,8 @@ modified). A skill with executable scripts can only be upgraded on Linux or macO
 - `skigard detect` must list the agent as `installed` or `configured`.
 - Only **verified** harnesses are installed to by default. For others use `skigard install NAME --to ID --include-unverified`, and send a PR
   confirming the path ([harnesses](harnesses.md)).
-- Windows installs are copies; run `skigard sync` after approving a new version.
+- Windows installs are copies; run `skigard sync --installed` after approving a new version.
+- If you added it with `--no-install` or `install_on_add false`, nothing was installed yet: run `skigard install NAME` (or `--scope project --project DIR`).
 - Restart the agent. Most read skills at start-up.
 
 ## Review failed or is unavailable

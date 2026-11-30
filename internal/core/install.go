@@ -25,6 +25,9 @@ type InstallOpts struct {
 	Project           string // project root for scope=project
 	Copy              bool
 	Force             bool
+	// InstalledOnly (Sync only) refreshes the installs skigard already made instead of installing
+	// every approved skill; see Sync.
+	InstalledOnly bool
 }
 
 // Installed is one placed skill.
@@ -208,8 +211,18 @@ func (a *App) Uninstall(names []string, force bool) ([]string, error) {
 	return removed, st.Save(a.Home.InstallsPath())
 }
 
-// Sync installs every approved skill to the default targets.
+// Sync installs every approved skill to the default targets. With InstalledOnly it only refreshes
+// the installs skigard already holds: same path, mode and scope, the current approved content. It
+// creates no new install and never touches a skill without a record.
 func (a *App) Sync(o InstallOpts) ([]Installed, []string, error) {
+	if o.InstalledOnly {
+		unlock, err := a.Home.Lock()
+		if err != nil {
+			return nil, nil, err
+		}
+		defer unlock()
+		return a.syncInstalled(o)
+	}
 	lock, err := store.LoadLock(a.Home)
 	if err != nil {
 		return nil, nil, err
@@ -221,6 +234,64 @@ func (a *App) Sync(o InstallOpts) ([]Installed, []string, error) {
 		return nil, nil, util.Errf("nothing is approved yet")
 	}
 	return a.Install(o)
+}
+
+// syncInstalled is Sync with InstalledOnly; the caller holds the home lock.
+func (a *App) syncInstalled(o InstallOpts) ([]Installed, []string, error) {
+	lock, err := store.LoadLock(a.Home)
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := harness.LoadState(a.Home.InstallsPath())
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(st.Installs) == 0 {
+		return nil, []string{"nothing is installed"}, nil
+	}
+	var out []Installed
+	var notes []string
+	for _, r := range append([]harness.Record(nil), st.Installs...) {
+		ls, ok := lock.Get(r.Name)
+		if !ok {
+			notes = append(notes, fmt.Sprintf("skipped %s: %q is no longer approved", util.Clean(r.Path), util.Clean(r.Name)))
+			continue
+		}
+		id := ls.Identity()
+		dir := a.Home.SkillDir(r.Name)
+		if chk, err := hash.Check(dir, id); err != nil || !chk.OK() {
+			return out, notes, util.Policyf("%q does not match its approved hash; refusing to refresh its install (run: skigard verify)", util.Clean(r.Name))
+		}
+		// A copy that is still exactly what skigard installed is replaced; a modified one is left
+		// for InstallSkill, which refuses it unless --force (and then keeps a backup).
+		force, aside := o.Force, ""
+		if r.Mode == harness.ModeCopy {
+			if got, herr := hash.DirVersion(r.Path, id.Version); herr == nil && got == r.Hash {
+				force = false
+				aside = r.Path + ".skigard-old-" + util.RandomHex(6)
+				if err := os.Rename(r.Path, aside); err != nil {
+					return out, notes, err
+				}
+			}
+		}
+		rec, err := harness.InstallSkill(filepath.Dir(r.Path), r.Name, dir, r.Mode, id, force)
+		if err != nil {
+			if aside != "" {
+				_ = os.Rename(aside, r.Path) // put the managed copy back; the original error is returned
+			}
+			return out, notes, err
+		}
+		if aside != "" {
+			_ = util.RemoveAll(aside)
+		}
+		rec.Scope, rec.Harnesses = r.Scope, r.Harnesses
+		st.Upsert(*rec)
+		if err := st.Save(a.Home.InstallsPath()); err != nil {
+			return out, notes, err
+		}
+		out = append(out, Installed{Name: r.Name, Path: rec.Path, Mode: rec.Mode, Harnesses: r.Harnesses})
+	}
+	return out, notes, nil
 }
 
 // Problem is one verification finding.
@@ -304,7 +375,7 @@ func (a *App) Verify() ([]Problem, error) {
 			add("error", "%s", util.Clean(p))
 		}
 		if r.Hash != ls.ContentHash {
-			add("warn", "%s was installed from an older approved version; run `skigard sync`", r.Path)
+			add("warn", "%s was installed from an older approved version; run `skigard sync --installed`", r.Path)
 		}
 	}
 	// Windows reports synthetic permission bits (0o777 for directories), so only check on Unix.

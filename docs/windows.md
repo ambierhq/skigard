@@ -33,7 +33,7 @@ type into the console. See [threat-model.md](threat-model.md).
 ## Installing into harnesses
 
 Windows installs by copy, never by symlink, because creating symlinks needs a privilege most accounts lack.
-Run `skigard sync` after approving a new version. `skigard verify` still compares every installed copy with the
+Run `skigard sync --installed` after approving a new version (plain `skigard sync` installs every approved skill at user scope). `skigard verify` still compares every installed copy with the
 approved hash.
 
 ## Automated review is disabled

@@ -9,10 +9,12 @@ The example: Microsoft's `playwright-cli` skill tells the agent to run `npx play
 ## 1. Add the skill
 
 ```sh
-skigard add github:microsoft/playwright-cli --skill playwright-cli
+skigard add github:microsoft/playwright-cli --skill playwright-cli --no-install
 ```
 
 Approve it as usual (automatically if it clears your threshold, otherwise with `skigard approve playwright-cli` in a terminal). The lock records `mode = "auto"` or `"human"`.
+
+`--no-install` approves the skill but installs it into no harness, which is what you want here: the fork only goes where you put it in step 4. `skigard config set install_on_add false` makes that the default for every `add` (`skigard config set install_on_add true` puts it back, and that one needs your terminal).
 
 ## 2. Edit a working copy
 
@@ -40,7 +42,7 @@ skigard adopt playwright-cli
 - `auto` mode, score at or above the threshold, no hard stop, any required review done: approved at once, recorded as `mode = "auto"`.
 - `strict` mode, a lower score, a hard stop, or a review that did not run: the edit stays in quarantine with the reasons. Run `skigard approve playwright-cli` in a real terminal; the approval screen shows the diff against the approved version and the lock records `mode = "local"`.
 
-Either way the lock entry gains an `upstream_hash`, the content hash of the upstream you forked from. (A skill you added from a local directory is different; see [Skills from a local directory](#skills-from-a-local-directory).) After `adopt` (or `approve`), run `skigard sync`: symlink installs already show the new version, and `sync` refreshes the install records (until then `verify` warns) and updates copies. `approve` itself never installs anything.
+Either way the lock entry gains an `upstream_hash`, the content hash of the upstream you forked from. (A skill you added from a local directory is different; see [Skills from a local directory](#skills-from-a-local-directory).) After `adopt` (or `approve`), run `skigard sync --installed`: symlink installs already show the new version, and it refreshes the install records (until then `verify` warns) and updates copies, without creating installs you never asked for. Plain `skigard sync` would install every approved skill at user scope, including this fork. `approve` itself never installs anything.
 
 "no changes" means the working copy is identical to the approved version; it stays open.
 
@@ -54,6 +56,8 @@ skigard plugin add web-development playwright-cli
 skigard install --plugin web-development --scope project --project ~/code/my-app
 skigard verify
 ```
+
+A plugin groups skills; it does not limit where they go, so `skigard install --plugin web-development` without `--scope project` installs the group into every detected harness. That is why step 1 used `--no-install`: the fork is approved but nowhere yet, and this `install` is the only thing that puts it in `~/code/my-app`. If you already installed it globally, remove that with `skigard uninstall playwright-cli` (the approval stays). Full page: [install a skill only into one project](project-installs.md).
 
 Project installs are copies in the project's harness directories (`.claude/skills`, `.agents/skills`), so they do not follow later changes. To refresh them, repeat the `install` with `--force` (the old copy is kept next to it as `NAME.skigard-backup-*`; delete it once you have checked the result). `marketplace/` is not needed for this; it only exists to publish plugins (`skigard marketplace build`, or `skigard config set marketplace true` to keep it in sync).
 
@@ -126,6 +130,8 @@ so if it fails the rename stands and a warning says so; run `skigard marketplace
 | `adopt` | allowed, and it follows the same gates as `add`: it can approve an edit that clears your threshold (recorded `mode = "auto"`), never weaker than your stored mode and threshold |
 | `merge --pick`, `approve` | refused: human terminal only |
 | `rename` | refused in a detected agent (it moves live installs); no prompt otherwise |
+| `add --no-install`, `config set install_on_add false` | allowed: they install nothing |
+| `config set install_on_add true` | refused: it widens what an agent's later `add` installs |
 | a merge result | never auto-approved; only `approve` installs it |
 
 If that auto path is more than you want, set `mode` to `strict`: then `adopt` always leaves the edit for you. `verify --require-human` accepts `local` approvals (a person approved those bytes) and fails on `auto` and `forced` ones. See the [threat model](threat-model.md).

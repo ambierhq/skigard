@@ -17,7 +17,12 @@ has no `--yes`, no stdin path and no environment override, and refuses when it d
 and inside one `--mode` and `--threshold` can only be stricter than your stored setting. A process that creates its own pseudo-terminal can still type the answer, so the gate stops accidents and ordinary prompt injection, not a determined agent. Signed approvals (a key in your OS keychain or a passkey) are planned. See [the pseudo-terminal case](threat-model.md#the-pseudo-terminal-case).
 
 What a detected agent *can* do is run `skigard add` in `auto` mode, which installs skills that score at or above your threshold and have no hard stop. That is by design and is recorded as `mode = "auto"` in the lock.
-To stop it, set the mode to `strict` (an agent's `add` then stays in quarantine); to detect it, run `skigard verify --require-human`. See the [threat model](threat-model.md).
+To stop the installing half without changing the approval rules, use `skigard add --no-install` or `skigard config set install_on_add false` (an agent may do either; putting it back to `true` is refused in an agent, since it widens what a later `add` installs).
+To stop the approval half, set the mode to `strict` (an agent's `add` then stays in quarantine); to detect it, run `skigard verify --require-human`. See the [threat model](threat-model.md).
+
+## Can I install a skill only into one project, not everywhere?
+
+Yes: approve it with `skigard add SOURCE --no-install` (or set `install_on_add false` once), then `skigard install NAME --scope project --project DIR`. A plugin groups skills but does not limit where they go, so `install --plugin NAME` without `--scope project` still installs everywhere. `skigard uninstall NAME` removes an install that already went global (the approval stays). Plain `skigard sync` installs every approved skill at user scope; `skigard sync --installed` only refreshes installs that already have a record. Walkthrough: [install a skill only into one project](project-installs.md).
 
 ## What does `skigard init` install?
 
@@ -100,7 +105,7 @@ accepted away: `add` leaves it in quarantine. Read the skill, then approve with 
 
 ## What does the lockfile pin, and can I move it between machines?
 
-Source, commit, a SHA-256 content hash identical on every OS, the exec set, scan and review results, the score, and the approval (mode `human`, `local`, `auto` or `forced`). Commit it (or the whole home as a private git repo) and run `skigard sync` elsewhere. Locks from before
+Source, commit, a SHA-256 content hash identical on every OS, the exec set, scan and review results, the score, and the approval (mode `human`, `local`, `auto` or `forced`). Commit it (or the whole home as a private git repo) and run `skigard sync` elsewhere: it installs every approved skill at user scope into the default harnesses, which is what a fresh clone needs (install records in `state/` are git-ignored), and it also installs project-only skills globally. `skigard sync --installed` refreshes only installs that already have a record. Locks from before
 hash v2 keep verifying; `skigard lock upgrade` moves them. See [lockfile](lockfile.md).
 
 ## Is it free? Who makes it?
