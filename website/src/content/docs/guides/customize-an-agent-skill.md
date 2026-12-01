@@ -8,6 +8,17 @@ through your project's `mise` tasks. Editing the installed files is the obvious 
 symlinks into skigard's store, so an unreviewed edit is live in every agent at once, and the approved copy is gone, so
 there is nothing left to compare against. skigard gives you a path that keeps both.
 
+## Edit before first approval
+
+If a skill is already in quarantine and has never been approved, you can edit its files there first:
+
+```sh
+$EDITOR ~/.config/skigard/quarantine/NAME/SKILL.md
+skigard adopt NAME --review
+```
+
+`adopt` re-stages the edited files, discards the previous review, then scans, reviews and scores the current content. In auto mode it approves content that meets your policy; otherwise it stays in quarantine. It does not install a newly approved skill. For a remote skill, skigard keeps the original source and fetched hash as the upstream baseline so later updates do not silently replace your edits. A review sends the skill to the configured model provider; omit `--review` if you do not want to request one explicitly, noting that `auto_review` may still run it. For an update of an already approved skill, use the working-copy and merge workflows below.
+
 ## 1. Edit a working copy
 
 ```sh

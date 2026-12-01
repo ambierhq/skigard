@@ -5,6 +5,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`skigard adopt NAME` can finalize an edited skill before its first approval.** It re-stages and validates the quarantined content, drops the old review, then scans, reviews and scores it under the usual policy. Remote skills retain their source and original upstream hash; no new install is created. If validation fails, the edited copy remains in quarantine.
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

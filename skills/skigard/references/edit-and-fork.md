@@ -1,4 +1,16 @@
-# Edit an approved skill (local fork)
+# Edit a skill (local fork)
+
+## Edit before first approval
+
+For an unapproved skill already in quarantine, edit its files under the skigard home's `quarantine/NAME`, then run:
+
+```sh
+skigard adopt NAME         # re-stage, scan, review per settings, score and decide
+```
+
+This keeps a remote skill's source and original upstream hash, invalidates the old review, and runs the normal auto-approval policy; it does not install. `auto_review` or `--review` sends the skill to a model provider, so ask the user before invoking adopt if either will request a review. If the policy holds it, the user can run `skigard approve NAME`. Do not re-add from upstream to apply local edits: that replaces them. For an update of an already approved skill, use the approved-skill workflow below instead.
+
+## Edit an approved skill
 
 Never edit `~/.config/skigard/skills/NAME`. Installs are symlinks into it, so an unreviewed change would be live everywhere, and the lock hash would no longer match.
 

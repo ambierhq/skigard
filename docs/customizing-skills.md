@@ -141,6 +141,10 @@ If that auto path is more than you want, set `mode` to `strict`: then `adopt` al
 
 If you changed `skills/NAME` after a `chmod`, `verify` fails and `skigard adopt NAME` stages that edit instead. `adopt` re-fetches the original upstream at the locked commit and keeps it as the comparison only if it hashes to the approved baseline; otherwise the approval screen says no comparison is available and you read the files yourself. A skill added from a local directory has no upstream to re-fetch, so its in-place edit always has no comparison (entries from older versions that still record the absolute path are re-read from it).
 
+## Editing a skill before its first approval
+
+You can edit an unapproved skill directly in `quarantine/NAME`, then run `skigard adopt NAME --review`. Adopt safely re-stages the current files, clears the previous review, and runs the same scan, review and scoring policy as an edit of an approved skill. In auto mode it approves qualifying content but does not install it; otherwise it remains in quarantine for human approval. For a remote source, the original fetched hash is retained as the upstream baseline so later updates do not silently replace your edits. The previous review is never reused; a new review uses your configured model provider. A failed validation leaves your edited files in quarantine.
+
 ## Skills from a local directory
 
 A skill you added with `skigard add ./my-skill` is an **original**, not a copy of an upstream. The lock records `source = "local"` and no path (the lock is meant to be committed, and a path on your machine means nothing elsewhere), so:

@@ -86,7 +86,11 @@ func (a *App) adopt(ctx context.Context, name string) (*Quarantined, error) {
 	}
 	ls, ok := lock.Get(name)
 	if !ok {
-		return nil, util.Errf("%q is not approved", name)
+		meta, err := store.LoadMeta(a.Home, name)
+		if err != nil {
+			return nil, util.Errf("%q is not approved or in quarantine", name)
+		}
+		return a.finalizeQuarantined(meta)
 	}
 	if meta, err := store.LoadMeta(a.Home, name); err == nil && meta.Editing && isDir(a.Home.QuarantineSkill(name)) {
 		return a.finalizeEdit(ls, meta)
@@ -145,6 +149,40 @@ func forkMeta(ls *store.LockSkill) *store.Meta {
 		m.UpstreamHash = ls.UpstreamHash
 	}
 	return m
+}
+
+// finalizeQuarantined re-stages an unapproved skill after local edits. Never reuse
+// its old review: it was made against a different, pinned identity.
+func (a *App) finalizeQuarantined(old *store.Meta) (*Quarantined, error) {
+	name := old.Name
+	dest := a.Home.QuarantineSkill(name)
+	if !isDir(dest) {
+		return nil, util.Errf("%q is missing from quarantine", name)
+	}
+	aside := filepath.Join(a.Home.QuarantineDir(), ".edit-"+util.RandomHex(6))
+	if err := os.Rename(dest, aside); err != nil {
+		return nil, err
+	}
+	restore := func() {
+		_ = os.RemoveAll(dest)
+		_ = os.Rename(aside, dest)
+		_ = old.Save(a.Home)
+	}
+	fresh := *old
+	fresh.Editing, fresh.Review = false, nil
+	if fresh.UpstreamHash == "" && fresh.Kind != source.KindLocal {
+		fresh.UpstreamHash = old.ContentHash
+	}
+	q, err := a.place(aside, &fresh, nil)
+	if err == nil {
+		_, _, err = a.loadQuarantined(name)
+	}
+	if err != nil {
+		restore()
+		return nil, err
+	}
+	_ = os.RemoveAll(aside)
+	return q, nil
 }
 
 // finalizeEdit hashes, scans and unlocks an editable working copy. The tree is

@@ -31,7 +31,7 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 - [`diff`](#skigard-diff): show quarantined changes against the approved version
 - [`approve`](#skigard-approve): HUMAN ONLY: approve a quarantined skill
 - [`edit`](#skigard-edit): copy an approved skill into quarantine as an editable working copy (skills/ stays untouched)
-- [`adopt`](#skigard-adopt): finalize your edit of an approved skill (from `edit`, or made in place): scan and score it, then approve automatically in auto mode when it clears the threshold, else leave it for a human `approve`
+- [`adopt`](#skigard-adopt): finalize an edited quarantined or approved skill: rescan and score it, then approve automatically in auto mode when it clears the threshold, else leave it for a human `approve`
 - [`merge`](#skigard-merge): merge the new upstream version of an edited skill into your local copy (staged in quarantine)
 - [`reject`](#skigard-reject): delete a quarantined skill
 - [`rename`](#skigard-rename): rename an approved skill in place, keeping its hash and approval and moving its installs and plugin membership (refused inside an agent; no prompt)
@@ -180,7 +180,7 @@ skigard edit NAME
 
 ## skigard adopt
 
-Finalize your edit of an approved skill (from `edit`, or made in place): scan and score it, then approve automatically in auto mode when it clears the threshold, else leave it for a human `approve`.
+Finalize an edited quarantined or approved skill: rescan and score it, then approve automatically in auto mode when it clears the threshold, else leave it for a human `approve`.
 
 ```
 skigard adopt NAME [--review] [--mode strict|auto] [--threshold N]

@@ -19,6 +19,8 @@ skigard reject NAME              # delete from quarantine
 
 To review a skill yourself, use the `review-skill` skill if it is installed. A review is advisory: it can only add doubt, never lower a finding or approve.
 
+If an unapproved quarantined skill was edited, run `skigard adopt NAME` to re-stage and rescan the current bytes before approval; this clears the old review and can auto-approve according to the configured policy. `auto_review` or `--review` sends the skill to a model provider, so ask the user before invoking adopt if either will request a review. See [edit-and-fork.md](edit-and-fork.md).
+
 ## What the user does
 
 In their own terminal:

@@ -21,7 +21,7 @@ skigard fetches a skill into quarantine, scans and scores it (1..10), then insta
 | Add a skill from GitHub or a path, install it or approve it without installing | [references/add-skill.md](references/add-skill.md) |
 | Write a new skill of their own | [references/create-local-skill.md](references/create-local-skill.md) |
 | Approve, review, or understand a held-back skill | [references/approve-and-review.md](references/approve-and-review.md) |
-| Change an approved skill (local fork), merge upstream changes | [references/edit-and-fork.md](references/edit-and-fork.md) |
+| Change a quarantined or approved skill (local fork), merge upstream changes | [references/edit-and-fork.md](references/edit-and-fork.md) |
 | Update, remove, or sync skills; use a second machine | [references/maintain.md](references/maintain.md) |
 | Install skills into one project, or group skills | [references/project-and-plugins.md](references/project-and-plugins.md) |
 | Fix a blocked skill, drift, or a failing `verify` | [references/troubleshooting.md](references/troubleshooting.md) |
