@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -161,6 +162,9 @@ type Settings struct {
 	// InstallOnAdd lets `add` install an approved skill into the agent harnesses. Nil means on (see
 	// EffectiveInstallOnAdd). Turning it off only narrows; turning it on is a human step.
 	InstallOnAdd *bool `toml:"install_on_add,omitempty"`
+	// MaxFileSize is the largest single file skigard will ingest and scan.
+	// 0 means DefaultMaxFileSize. Raising it above the default is a human step.
+	MaxFileSize ByteSize `toml:"max_file_size,omitempty"`
 }
 
 // Modes and defaults for Settings.
@@ -170,6 +174,87 @@ const (
 	DefaultMode      = ModeAuto
 	DefaultThreshold = scan.DefaultThreshold
 )
+
+// Bounds on settings.max_file_size. The ceiling stays well below the derived
+// ingest total (16 files' worth, never under 128 MiB), so one file can never fill
+// the tree budget.
+const (
+	DefaultMaxFileSize int64 = 16 << 20
+	MinMaxFileSize     int64 = 1 << 20
+	MaxMaxFileSize     int64 = 64 << 20
+)
+
+// ByteSize is a size in bytes. skigard.toml reads it as a plain byte count
+// (16777216) or as a size string ("16MiB"), so the file can be edited by hand;
+// it is always written back as a byte count.
+type ByteSize int64
+
+// UnmarshalTOML reads a byte count or a size string.
+func (b *ByteSize) UnmarshalTOML(v any) error {
+	switch x := v.(type) {
+	case int64:
+		*b = ByteSize(x)
+	case string:
+		n, err := ParseByteSize(x)
+		if err != nil {
+			return err
+		}
+		*b = ByteSize(n)
+	default:
+		return fmt.Errorf("settings.max_file_size: want a byte count or a size such as \"16MiB\", got %T", v)
+	}
+	return nil
+}
+
+// byteUnits are the accepted suffixes of a size setting. Every one is a binary
+// multiple (MB means MiB), and no decimal fraction is accepted.
+var byteUnits = map[string]int64{"": 1, "b": 1, "byte": 1, "bytes": 1,
+	"k": 1 << 10, "kb": 1 << 10, "kib": 1 << 10,
+	"m": 1 << 20, "mb": 1 << 20, "mib": 1 << 20,
+	"g": 1 << 30, "gb": 1 << 30, "gib": 1 << 30}
+
+// ParseByteSize reads a byte count such as "16777216", "16384k", "16MB" or
+// "16MiB". Suffixes are binary (MB means MiB).
+func ParseByteSize(s string) (int64, error) {
+	t := strings.ToLower(strings.TrimSpace(s))
+	i := 0
+	for i < len(t) && t[i] >= '0' && t[i] <= '9' {
+		i++
+	}
+	if i == 0 {
+		return 0, fmt.Errorf("size %q: want a whole number of bytes, optionally with a unit such as 16MiB", util.Clean(s))
+	}
+	mult, ok := byteUnits[strings.ReplaceAll(t[i:], " ", "")]
+	if !ok {
+		return 0, fmt.Errorf("size %q: unknown unit %q (want b, k/kb/kib, m/mb/mib or g/gb/gib)", util.Clean(s), util.Clean(t[i:]))
+	}
+	n, err := strconv.ParseInt(t[:i], 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("size %q: %w", util.Clean(s), err)
+	}
+	const maxInt64 = int64(^uint64(0) >> 1)
+	if n > maxInt64/mult {
+		return 0, fmt.Errorf("size %q is too large", util.Clean(s))
+	}
+	return n * mult, nil
+}
+
+// FormatByteSize renders a byte count as a whole number of MiB when it is one,
+// otherwise as plain bytes. ParseByteSize reads both back.
+func FormatByteSize(n int64) string {
+	if n > 0 && n%(1<<20) == 0 {
+		return strconv.FormatInt(n>>20, 10) + "MiB"
+	}
+	return strconv.FormatInt(n, 10)
+}
+
+// ValidateMaxFileSize checks one settings.max_file_size value.
+func ValidateMaxFileSize(n int64) error {
+	if n < MinMaxFileSize || n > MaxMaxFileSize {
+		return fmt.Errorf("settings.max_file_size must be between 1 MiB and 64 MiB, got %s", FormatByteSize(n))
+	}
+	return nil
+}
 
 // Approval modes recorded in the lock.
 const (
@@ -221,13 +306,26 @@ func (s Settings) EffectiveInstallOnAdd() bool {
 	return s.InstallOnAdd == nil || *s.InstallOnAdd
 }
 
-// Validate checks mode and threshold.
+// EffectiveMaxFileSize is MaxFileSize, or DefaultMaxFileSize when unset.
+func (s Settings) EffectiveMaxFileSize() int64 {
+	if s.MaxFileSize == 0 {
+		return DefaultMaxFileSize
+	}
+	return int64(s.MaxFileSize)
+}
+
+// Validate checks mode, threshold and max_file_size.
 func (s Settings) Validate() error {
 	if s.Mode != "" && s.Mode != ModeStrict && s.Mode != ModeAuto {
 		return fmt.Errorf("settings.mode must be %q or %q, got %q", ModeStrict, ModeAuto, util.Clean(s.Mode))
 	}
 	if s.Threshold != 0 && (s.Threshold < 1 || s.Threshold > 10) {
 		return fmt.Errorf("settings.threshold must be 1..10, got %d", s.Threshold)
+	}
+	if s.MaxFileSize != 0 {
+		if err := ValidateMaxFileSize(int64(s.MaxFileSize)); err != nil {
+			return err
+		}
 	}
 	return nil
 }

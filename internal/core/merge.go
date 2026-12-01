@@ -119,7 +119,11 @@ func (a *App) PickMerge(name string, ch Chooser) (*Merged, error) {
 	}
 	defer os.RemoveAll(tmp)
 	tree := filepath.Join(tmp, "tree")
-	if _, err := safefs.CopyTree(src.local, tree, a.Fetcher.Limits); err != nil {
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := safefs.CopyTree(src.local, tree, lim); err != nil {
 		return nil, util.Errf("cannot read skills/%s: %v", name, err)
 	}
 	root, err := os.OpenRoot(tree)
@@ -232,7 +236,11 @@ func (a *App) finishAgentMerge(name string, t review.Template, src *mergeSrc, ch
 // applies the agent's FILE and DELETE entries. Files the agent did not mention
 // keep the local version, else the upstream one.
 func (a *App) buildAgentTree(src *mergeSrc, changes []diff.FileChange, out *review.MergeOutput, tree string) error {
-	if _, err := safefs.CopyTree(src.local, tree, a.Fetcher.Limits); err != nil {
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return err
+	}
+	if _, err := safefs.CopyTree(src.local, tree, lim); err != nil {
 		return util.Errf("cannot read the local copy: %v", err)
 	}
 	root, err := os.OpenRoot(tree)

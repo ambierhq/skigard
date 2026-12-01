@@ -121,6 +121,10 @@ func (a *App) install(o InstallOpts) ([]Installed, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return nil, nil, err
+	}
 	names := append([]string(nil), o.Names...)
 	if o.Plugin != "" {
 		man, err := store.LoadManifest(a.Home)
@@ -164,7 +168,7 @@ func (a *App) install(o InstallOpts) ([]Installed, []string, error) {
 			return out, notes, util.Policyf("%q does not match its approved hash; refusing to install (run: skigard verify; an intentional in-place edit goes through `skigard adopt %s`)", n, n)
 		}
 		for _, t := range ts {
-			rec, err := harness.InstallSkill(t.Dir, n, dir, mode, ls.Identity(), o.Force)
+			rec, err := harness.InstallSkill(t.Dir, n, dir, mode, ls.Identity(), o.Force, lim)
 			if err != nil {
 				return out, notes, err
 			}
@@ -242,6 +246,10 @@ func (a *App) syncInstalled(o InstallOpts) ([]Installed, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return nil, nil, err
+	}
 	st, err := harness.LoadState(a.Home.InstallsPath())
 	if err != nil {
 		return nil, nil, err
@@ -274,7 +282,7 @@ func (a *App) syncInstalled(o InstallOpts) ([]Installed, []string, error) {
 				}
 			}
 		}
-		rec, err := harness.InstallSkill(filepath.Dir(r.Path), r.Name, dir, r.Mode, id, force)
+		rec, err := harness.InstallSkill(filepath.Dir(r.Path), r.Name, dir, r.Mode, id, force, lim)
 		if err != nil {
 			if aside != "" {
 				_ = os.Rename(aside, r.Path) // put the managed copy back; the original error is returned

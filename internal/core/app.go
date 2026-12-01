@@ -13,6 +13,7 @@ import (
 	"github.com/ambierhq/skigard/internal/harness"
 	"github.com/ambierhq/skigard/internal/hash"
 	"github.com/ambierhq/skigard/internal/review"
+	"github.com/ambierhq/skigard/internal/safefs"
 	"github.com/ambierhq/skigard/internal/scan"
 	"github.com/ambierhq/skigard/internal/source"
 	"github.com/ambierhq/skigard/internal/store"
@@ -80,15 +81,45 @@ func (a *App) Detect() ([]harness.Detection, error) {
 	return harness.Detect(reg, a.Env), nil
 }
 
-// ScanOptions builds scan options for the tool version.
-func (a *App) scanOpts(name string, accepted []scan.Accepted, links []string) scan.Options {
-	return scan.Options{ToolVersion: a.Version, Skill: name, Accepted: accepted, SkippedLinks: links, AllowRules: a.allowFor(name)}
+// scanOpts builds scan options, including settings.max_file_size.
+func (a *App) scanOpts(name string, accepted []scan.Accepted, links []string) (scan.Options, error) {
+	man, err := store.LoadManifest(a.Home)
+	if err != nil {
+		return scan.Options{}, err
+	}
+	return scan.Options{ToolVersion: a.Version, Skill: name, Accepted: accepted, SkippedLinks: links,
+		MaxFileBytes: man.Settings.EffectiveMaxFileSize(), AllowRules: a.allowFor(name)}, nil
+}
+
+// ingestLimits scales the ingest caps with settings.max_file_size: per-file,
+// extracted total and compressed archive all follow the setting.
+func (a *App) ingestLimits() (safefs.Limits, error) {
+	man, err := store.LoadManifest(a.Home)
+	if err != nil {
+		return safefs.Limits{}, err
+	}
+	return safefs.LimitsFor(man.Settings.EffectiveMaxFileSize()), nil
+}
+
+// fetch downloads a source with the ingest limits from settings. The shared
+// Fetcher is copied, so a per-run limit never sticks to it.
+func (a *App) fetch(ctx context.Context, spec source.Spec) (*source.Fetched, error) {
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return nil, err
+	}
+	f := *a.Fetcher
+	f.Limits = lim
+	return f.Fetch(ctx, spec)
 }
 
 // Scan scans a skill by name (quarantine first, then approved) or a directory path.
 func (a *App) Scan(target string) (*scan.Report, string, error) {
 	if fi, err := os.Stat(target); err == nil && fi.IsDir() && (strings.ContainsRune(target, filepath.Separator) || strings.HasPrefix(target, ".")) {
-		o := a.scanOpts(filepath.Base(target), nil, nil)
+		o, err := a.scanOpts(filepath.Base(target), nil, nil)
+		if err != nil {
+			return nil, "", err
+		}
 		o.AllowRules = nil // a bare directory has no recorded source, so nothing is allowed for it
 		rep, err := scan.Scan(target, o)
 		return rep, target, err
@@ -101,7 +132,11 @@ func (a *App) Scan(target string) (*scan.Report, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		rep, err := scan.Scan(dir, a.scanOpts(target, nil, meta.SkippedLinks))
+		o, err := a.scanOpts(target, nil, meta.SkippedLinks)
+		if err != nil {
+			return nil, "", err
+		}
+		rep, err := scan.Scan(dir, o)
 		return rep, dir, err
 	}
 	lock, err := store.LoadLock(a.Home)
@@ -114,7 +149,11 @@ func (a *App) Scan(target string) (*scan.Report, string, error) {
 		if st, err := hash.Check(dir, ls.Identity()); err == nil && st.OK() {
 			acc = ls.Approval.Accepted
 		}
-		rep, err := scan.Scan(dir, a.scanOpts(target, acc, nil))
+		o, err := a.scanOpts(target, acc, nil)
+		if err != nil {
+			return nil, "", err
+		}
+		rep, err := scan.Scan(dir, o)
 		return rep, dir, err
 	}
 	return nil, "", util.Errf("no skill named %q (not in quarantine or approved)", target)

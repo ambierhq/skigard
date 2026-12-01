@@ -100,7 +100,7 @@ func (a *App) AddAndInstall(ctx context.Context, src string, o AddInstallOpts) (
 	if err != nil {
 		return nil, err
 	}
-	f, err := a.Fetcher.Fetch(ctx, spec)
+	f, err := a.fetch(ctx, spec)
 	if err != nil {
 		return nil, err
 	}

@@ -39,7 +39,7 @@ Usage: `skigard COMMAND [ARGS]`. Flags may come before or after positional argum
 - [`install`](#skigard-install): install approved skills into harnesses
 - [`uninstall`](#skigard-uninstall): remove skills installed by skigard
 - [`sync`](#skigard-sync): install every approved skill into the default harnesses; --installed only refreshes the installs skigard already made (creates none)
-- [`config`](#skigard-config): read or change mode, threshold, auto_review, review_harness, marketplace and install_on_add (turning mode, threshold or install_on_add on is human only)
+- [`config`](#skigard-config): read or change mode, threshold, auto_review, review_harness, marketplace, install_on_add and max_file_size (turning mode, threshold or install_on_add on, or raising max_file_size above 16MiB, is human only)
 - [`verify`](#skigard-verify): check lock, store, installs and marketplace if built (CI-friendly)
 - [`lock`](#skigard-lock): upgrade lock entries to hash version 2 (only if the old hash still matches)
 - [`init-ci`](#skigard-init-ci): write a GitHub workflow that runs skigard verify
@@ -283,7 +283,7 @@ skigard sync [--installed]
 
 ## skigard config
 
-Read or change mode, threshold, auto_review, review_harness, marketplace and install_on_add (turning mode, threshold or install_on_add on is human only).
+Read or change mode, threshold, auto_review, review_harness, marketplace, install_on_add and max_file_size (turning mode, threshold or install_on_add on, or raising max_file_size above 16MiB, is human only).
 
 ```
 skigard config get [KEY] | set KEY VALUE
@@ -291,8 +291,8 @@ skigard config get [KEY] | set KEY VALUE
 
 | Subcommand | Description |
 |---|---|
-| `get [KEY]` | print one setting, or all of them (keys: mode, threshold, auto_review, review_harness, marketplace, install_on_add) |
-| `set KEY VALUE` | change a setting (turning mode, threshold or install_on_add on needs a human terminal) |
+| `get [KEY]` | print one setting, or all of them (keys: mode, threshold, auto_review, review_harness, marketplace, install_on_add, max_file_size) |
+| `set KEY VALUE` | change a setting (turning mode, threshold or install_on_add on, or raising max_file_size above 16MiB, needs a human terminal) |
 
 ## skigard verify
 

@@ -132,6 +132,7 @@ so if it fails the rename stands and a warning says so; run `skigard marketplace
 | `rename` | refused in a detected agent (it moves live installs); no prompt otherwise |
 | `add --no-install`, `config set install_on_add false` | allowed: they install nothing |
 | `config set install_on_add true` | refused: it widens what an agent's later `add` installs |
+| `config set max_file_size` | lowering is allowed; raising it, even back to the 16 MiB default, is refused as a human step |
 | a merge result | never auto-approved; only `approve` installs it |
 
 If that auto path is more than you want, set `mode` to `strict`: then `adopt` always leaves the edit for you. `verify --require-human` accepts `local` approvals (a person approved those bytes) and fails on `auto` and `forced` ones. See the [threat model](threat-model.md).

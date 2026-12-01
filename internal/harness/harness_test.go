@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ambierhq/skigard/internal/hash"
+	"github.com/ambierhq/skigard/internal/safefs"
 )
 
 func fakeEnv(home string, bins map[string]string, env map[string]string) Env {
@@ -150,14 +151,14 @@ func mkStore(t *testing.T) (string, hash.Identity) {
 func TestInstallSymlinkAndCopy(t *testing.T) {
 	store, h := mkStore(t)
 	dir := filepath.Join(t.TempDir(), "skills")
-	r, err := InstallSkill(dir, "demo", store, ModeSymlink, h, false)
+	r, err := InstallSkill(dir, "demo", store, ModeSymlink, h, false, safefs.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if problems := Check(*r, h); len(problems) != 0 {
 		t.Fatal(problems)
 	}
-	if _, err := InstallSkill(dir, "demo", store, ModeSymlink, h, false); err != nil {
+	if _, err := InstallSkill(dir, "demo", store, ModeSymlink, h, false, safefs.DefaultLimits()); err != nil {
 		t.Fatalf("idempotent install failed: %v", err)
 	}
 	if err := Remove(*r, false); err != nil {
@@ -166,7 +167,7 @@ func TestInstallSymlinkAndCopy(t *testing.T) {
 	if _, err := os.Lstat(r.Path); err == nil {
 		t.Fatal("not removed")
 	}
-	rc, err := InstallSkill(dir, "demo", store, ModeCopy, h, false)
+	rc, err := InstallSkill(dir, "demo", store, ModeCopy, h, false, safefs.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,10 +188,10 @@ func TestInstallRefusesForeignAndBacksUp(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "skills")
 	os.MkdirAll(filepath.Join(dir, "demo"), 0o755)
 	os.WriteFile(filepath.Join(dir, "demo", "mine.txt"), []byte("x"), 0o644)
-	if _, err := InstallSkill(dir, "demo", store, ModeSymlink, h, false); err == nil {
+	if _, err := InstallSkill(dir, "demo", store, ModeSymlink, h, false, safefs.DefaultLimits()); err == nil {
 		t.Fatal("overwrote foreign dir")
 	}
-	if _, err := InstallSkill(dir, "demo", store, ModeSymlink, h, true); err != nil {
+	if _, err := InstallSkill(dir, "demo", store, ModeSymlink, h, true, safefs.DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
 	matches, _ := filepath.Glob(filepath.Join(dir, "demo.skigard-backup-*"))

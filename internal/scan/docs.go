@@ -37,7 +37,7 @@ var structuralDesc = map[string]string{
 	"SKG-MANIFEST-002": "`allowed-tools` grants broad access (`Bash` without a pattern, or `*`)",
 	"SKG-FS-001":       "binary or non-UTF-8 file that cannot be reviewed (makes coverage partial)",
 	"SKG-FS-002":       "native executable (ELF, Mach-O, PE)",
-	"SKG-FS-003":       "file too large to inspect (makes coverage partial)",
+	"SKG-FS-003":       "file larger than `settings.max_file_size` (default 16 MiB), or over the scan budget, so it was not inspected (makes coverage partial)",
 	"SKG-FS-004":       "executable bit set",
 	"SKG-FS-005":       "bundled script (reminder to read its code)",
 	"SKG-FS-006":       "known binary asset (image, font, pdf); contents not inspected",

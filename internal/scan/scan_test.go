@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ambierhq/skigard/internal/safefs"
 )
 
 func mk(t *testing.T, files map[string]string) string {
@@ -494,5 +497,86 @@ func TestChainNeedsRealDotfile(t *testing.T) {
 	r, _ := Scan(root, Options{})
 	if has(r, "SKG-CHAIN-001") || has(r, "SKG-CHAIN-002") || has(r, "SKG-SECRETS-001") {
 		t.Fatalf("property access formed a chain: %+v", r.Findings)
+	}
+}
+
+func TestLargeFileIsInspectedWithinTheLimit(t *testing.T) {
+	unit := `var a=1;function b(c){return fetch("https://example.com/api?q="+c)};`
+	var sb strings.Builder
+	for sb.Len() < 10<<20 {
+		sb.WriteString(unit)
+	}
+	root := mk(t, map[string]string{"SKILL.md": okSkill, "vendor/big.cjs": sb.String()})
+	start := time.Now()
+	r, err := Scan(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	took := time.Since(start)
+	t.Logf("10 MB minified scan took %s", took)
+	if !raceEnabled && took > 10*time.Second {
+		t.Fatalf("scanning a 10 MB minified file took %s", took)
+	}
+	if r.Coverage != CoverageComplete || has(r, "SKG-FS-003") {
+		t.Fatalf("large file not inspected: coverage=%s findings=%+v", r.Coverage, r.Findings)
+	}
+	// The rules really did run over the long line, not just the file header.
+	if !has(r, "SKG-NET-002") && !has(r, "SKG-NET-003") {
+		t.Fatalf("no network finding in the bundle: %+v", r.Findings)
+	}
+	// A lower limit makes the same file too large, and coverage partial.
+	r2, _ := Scan(root, Options{MaxFileBytes: 8 << 20})
+	if r2.Coverage != CoveragePartial || !has(r2, "SKG-FS-003") {
+		t.Fatalf("8 MiB limit: coverage=%s findings=%+v", r2.Coverage, r2.Findings)
+	}
+}
+
+func TestInspectBudgetMatchesIngest(t *testing.T) {
+	for _, maxFile := range []int64{0, 1 << 20, 8 << 20, 16 << 20, 32 << 20, 64 << 20} {
+		perFile, total := inspectBudget(maxFile)
+		lim := safefs.LimitsFor(maxFile)
+		if perFile != lim.MaxFileBytes || total != lim.MaxTotalBytes {
+			t.Errorf("inspectBudget(%d) = %d/%d; ingest limits are %d/%d",
+				maxFile, perFile, total, lim.MaxFileBytes, lim.MaxTotalBytes)
+		}
+	}
+}
+
+func TestScanNewlineDenseFile(t *testing.T) {
+	if raceEnabled {
+		t.Skip("allocation and timing test; the race detector changes both")
+	}
+	var sb strings.Builder
+	sb.Grow(16 << 20)
+	for sb.Len() < 16<<20 {
+		sb.WriteString("x\n")
+	}
+	root := mk(t, map[string]string{"SKILL.md": okSkill, "notes.txt": sb.String()})
+	runtime.GC()
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	start := time.Now()
+	r, err := Scan(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	took := time.Since(start)
+	runtime.GC()
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	allocated := after.TotalAlloc - before.TotalAlloc
+	t.Logf("16 MiB newline-dense scan took %s, allocated %.1f MiB",
+		took, float64(allocated)/(1<<20))
+	if r.Coverage != CoverageComplete {
+		t.Fatalf("coverage: %s", r.Coverage)
+	}
+	// A string per line would be ~128 MiB of slice headers (and the old
+	// prefilter added ~1.2 GiB); the lazy iterator and the allocation-free
+	// prefilter stay near the size of the file.
+	if allocated > 128<<20 {
+		t.Fatalf("scanning a 16 MiB newline-dense file allocated %d MiB, want under 128 MiB", allocated>>20)
+	}
+	if took > 20*time.Second {
+		t.Fatalf("scanning a 16 MiB newline-dense file took %s", took)
 	}
 }

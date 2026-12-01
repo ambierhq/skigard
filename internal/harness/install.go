@@ -70,8 +70,9 @@ const (
 	ModeCopy    = "copy"
 )
 
-// InstallSkill links or copies the approved skill at store into dir/name.
-func InstallSkill(dir, name, store, mode string, id hash.Identity, force bool) (*Record, error) {
+// InstallSkill links or copies the approved skill at store into dir/name. lim
+// carries settings.max_file_size for a copy install.
+func InstallSkill(dir, name, store, mode string, id hash.Identity, force bool, lim safefs.Limits) (*Record, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -105,7 +106,7 @@ func InstallSkill(dir, name, store, mode string, id hash.Identity, force bool) (
 		}
 		defer os.RemoveAll(stage)
 		tmp := filepath.Join(stage, name)
-		if _, err := safefs.CopyTree(store, tmp, safefs.DefaultLimits()); err != nil {
+		if _, err := safefs.CopyTree(store, tmp, lim); err != nil {
 			return nil, err
 		}
 		if st, err := hash.Check(tmp, id); err != nil || !st.OK() {

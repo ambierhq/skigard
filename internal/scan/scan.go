@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -19,12 +20,32 @@ import (
 )
 
 const (
-	maxTextBytes  = 2 << 20
-	maxTotalBytes = 64 << 20
-	maxFiles      = 10000
-	perRuleCap    = 5
-	safetyClaim   = "not-proven-safe"
+	// DefaultMaxFileBytes is the per-file inspection limit when the caller does
+	// not set one: the same 16 MiB as the default settings.max_file_size.
+	DefaultMaxFileBytes int64 = 16 << 20
+	// minInspectTotalBytes is the floor of the whole-skill budget, the same
+	// floor as safefs' extracted-tree cap. Above it the budget scales with the
+	// per-file limit (see inspectBudget).
+	minInspectTotalBytes int64 = 128 << 20
+	maxFiles                   = 10000
+	perRuleCap                 = 5
+	safetyClaim                = "not-proven-safe"
+	// maxEvidenceBytes caps the raw line handed to MaskSecrets and OneLine. It is
+	// far more than the 160 characters shown, so normal files are unchanged,
+	// while a minified bundle's multi-megabyte line stays cheap to mask.
+	maxEvidenceBytes = 64 << 10
 )
+
+// inspectBudget turns a per-file limit into the per-file and whole-skill
+// budgets. The total matches safefs' extracted-tree cap (16 files' worth, never
+// under 128 MiB), so anything ingest accepts can be inspected completely
+// instead of ending in SKG-FS-003 and partial coverage.
+func inspectBudget(maxFile int64) (perFile, total int64) {
+	if maxFile <= 0 {
+		maxFile = DefaultMaxFileBytes
+	}
+	return maxFile, max(minInspectTotalBytes, 16*maxFile)
+}
 
 var scriptExt = map[string]bool{".sh": true, ".bash": true, ".zsh": true, ".py": true, ".js": true, ".mjs": true,
 	".cjs": true, ".ts": true, ".rb": true, ".pl": true, ".ps1": true, ".bat": true, ".php": true, ".lua": true}
@@ -56,6 +77,9 @@ func (s *state) add(id, file string, line int, msg, evidence string, sev Severit
 		s.more[id]++
 		return
 	}
+	if len(evidence) > maxEvidenceBytes {
+		evidence = evidence[:maxEvidenceBytes]
+	}
 	ev := util.OneLine(util.MaskSecrets(evidence), 160)
 	s.rep.Findings = append(s.rep.Findings, Finding{
 		Rule: id, Name: name, Family: family, Severity: sev, File: file, Line: line,
@@ -86,6 +110,7 @@ func Scan(root string, opts Options) (*Report, error) {
 	}
 
 	var total int64
+	perFile, totalBudget := inspectBudget(opts.MaxFileBytes)
 	nfiles := 0
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, werr error) error {
 		if werr != nil {
@@ -125,9 +150,16 @@ func Scan(root string, opts Options) (*Report, error) {
 			st.addStructural("SKG-FS-004", rel, 0, "file has the executable bit set", "")
 		}
 		total += info.Size()
-		if info.Size() > maxTextBytes || total > maxTotalBytes {
+		if info.Size() > perFile {
 			fi.Kind = "large"
-			st.addStructural("SKG-FS-003", rel, 0, "file too large to inspect", "")
+			st.addStructural("SKG-FS-003", rel, 0, fmt.Sprintf("file too large to inspect (limit %d bytes; see settings.max_file_size)", perFile), "")
+			rep.Coverage = CoveragePartial
+			rep.Files = append(rep.Files, fi)
+			return nil
+		}
+		if total > totalBudget {
+			fi.Kind = "large"
+			st.addStructural("SKG-FS-003", rel, 0, fmt.Sprintf("file not inspected: the scan budget of %d bytes is full (see settings.max_file_size)", totalBudget), "")
 			rep.Coverage = CoveragePartial
 			rep.Files = append(rep.Files, fi)
 			return nil
@@ -217,16 +249,35 @@ func invisible(r rune) bool {
 // content. A zero-width joiner or non-joiner between two non-ASCII characters
 // (Indic and Arabic-script shaping, emoji sequences) is ordinary text and does
 // not count; between ASCII, or at the edge of a word, it still does.
+//
+// It decodes runes as it goes instead of converting the whole line, because a
+// minified file can be one line of many megabytes.
 func hasHidden(line string) bool {
-	rs := []rune(line)
-	for i, r := range rs {
-		if !invisible(r) {
-			continue
+	// An all-ASCII line cannot hold one (the lowest invisible rune is U+00AD),
+	// so skip decoding minified lines that only contain ASCII.
+	ascii := true
+	for i := 0; i < len(line); i++ {
+		if line[i] >= utf8.RuneSelf {
+			ascii = false
+			break
 		}
-		if (r == 0x200c || r == 0x200d) && i > 0 && i+1 < len(rs) && joinable(rs[i-1]) && joinable(rs[i+1]) {
-			continue
+	}
+	if ascii {
+		return false
+	}
+	var prev rune
+	hasPrev := false
+	for i := 0; i < len(line); {
+		r, size := utf8.DecodeRuneInString(line[i:])
+		i += size
+		if invisible(r) {
+			joiner := (r == 0x200c || r == 0x200d) && hasPrev && joinable(prev)
+			next, _ := utf8.DecodeRuneInString(line[i:])
+			if !joiner || i >= len(line) || !joinable(next) {
+				return true
+			}
 		}
-		return true
+		prev, hasPrev = r, true
 	}
 	return false
 }
@@ -239,9 +290,12 @@ func (s *state) scanText(rel, ext, text string) {
 	isDoc := docExt[ext]
 	isMD := ext == ".md" || ext == ".markdown" || ext == ".html" || ext == ".htm"
 	inFence := false
-	lines := strings.Split(text, "\n")
-	for i, raw := range lines {
-		n := i + 1
+	// SplitSeq yields one line at a time: a newline-dense file must not
+	// materialise a string per line (millions of them) just to visit them.
+	i := 0
+	for raw := range strings.SplitSeq(text, "\n") {
+		i++
+		n := i
 		line := strings.TrimSuffix(raw, "\r")
 		if i == 0 {
 			line = strings.TrimPrefix(line, "\ufeff")
@@ -274,7 +328,7 @@ func (s *state) scanText(rel, ext, text string) {
 			}
 			s.add(r.ID, rel, n, r.Msg, line, sev, r.Name, r.Family)
 		}
-		for _, m := range urlRe.FindAllString(line, 1) {
+		if m := urlRe.FindString(line); m != "" {
 			if !strings.Contains(m, "//localhost") && !strings.Contains(m, "//127.0.0.1") {
 				s.addStructural("SKG-NET-003", rel, n, "external URL", m)
 			}

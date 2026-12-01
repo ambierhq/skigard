@@ -197,3 +197,25 @@ func TestExtractAndCopyRecordSourceExecBits(t *testing.T) {
 		t.Fatalf("copy exec set = %q, want %q", got, want)
 	}
 }
+
+func TestLimitsFor(t *testing.T) {
+	def := DefaultLimits()
+	if LimitsFor(0) != def || LimitsFor(16<<20) != def {
+		t.Fatal("the default limits must be the ones for a 16 MiB max file")
+	}
+	for _, tc := range []struct{ max, total, archive int64 }{
+		{1 << 20, 128 << 20, 64 << 20},   // floors
+		{16 << 20, 256 << 20, 128 << 20}, // the default
+		{32 << 20, 512 << 20, 256 << 20},
+		{64 << 20, 1024 << 20, 512 << 20}, // the setting's ceiling
+	} {
+		lim := LimitsFor(tc.max)
+		if lim.MaxFileBytes != tc.max || lim.MaxTotalBytes != tc.total || lim.MaxArchiveBytes != tc.archive {
+			t.Errorf("LimitsFor(%d) = file %d total %d archive %d; want %d/%d/%d",
+				tc.max, lim.MaxFileBytes, lim.MaxTotalBytes, lim.MaxArchiveBytes, tc.max, tc.total, tc.archive)
+		}
+		if lim.MaxEntries != def.MaxEntries || lim.MaxDepth != def.MaxDepth || lim.MaxRatio != def.MaxRatio {
+			t.Errorf("LimitsFor(%d) changed the fixed limits: %+v", tc.max, lim)
+		}
+	}
+}

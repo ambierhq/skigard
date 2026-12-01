@@ -200,7 +200,7 @@ func (a *App) rebuildBase(ctx context.Context, ls *store.LockSkill) error {
 	if err != nil {
 		return err
 	}
-	f, err := a.Fetcher.Fetch(ctxOrBackground(ctx), spec)
+	f, err := a.fetch(ctxOrBackground(ctx), spec)
 	if err != nil {
 		return util.Errf("could not re-fetch the original upstream: %v", err)
 	}
@@ -212,7 +212,11 @@ func (a *App) rebuildBase(ctx context.Context, ls *store.LockSkill) error {
 	base := a.Home.BasePath(ls.Name)
 	tmp := base + ".tmp-" + util.RandomHex(4)
 	defer os.RemoveAll(tmp)
-	if _, err := safefs.CopyTree(src, tmp, a.Fetcher.Limits); err != nil {
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return err
+	}
+	if _, err := safefs.CopyTree(src, tmp, lim); err != nil {
 		return util.Errf("cannot take the original upstream: %v", err)
 	}
 	want := ls.ContentHash

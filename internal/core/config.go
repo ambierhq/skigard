@@ -9,10 +9,10 @@ import (
 )
 
 // ConfigKeys are the settings `config get|set` manages.
-var ConfigKeys = []string{"mode", "threshold", "auto_review", "review_harness", "marketplace", "install_on_add"}
+var ConfigKeys = []string{"mode", "threshold", "auto_review", "review_harness", "marketplace", "install_on_add", "max_file_size"}
 
 // configKeyList is the list of keys in "unknown setting" errors.
-const configKeyList = "mode, threshold, auto_review, review_harness, marketplace or install_on_add"
+const configKeyList = "mode, threshold, auto_review, review_harness, marketplace, install_on_add or max_file_size"
 
 // ConfigGet returns the effective value of a setting, as text.
 func (a *App) ConfigGet(key string) (string, error) {
@@ -33,6 +33,8 @@ func (a *App) ConfigGet(key string) (string, error) {
 		return strconv.FormatBool(man.Settings.EffectiveMarketplace()), nil
 	case "install_on_add":
 		return strconv.FormatBool(man.Settings.EffectiveInstallOnAdd()), nil
+	case "max_file_size":
+		return store.FormatByteSize(man.Settings.EffectiveMaxFileSize()), nil
 	}
 	return "", util.Errf("unknown setting %q (want %s)", util.Clean(key), configKeyList)
 }
@@ -89,6 +91,27 @@ func (a *App) ConfigSet(key, value string, confirm Confirmer) (old string, err e
 		}
 		old, human = strconv.FormatBool(s.EffectiveInstallOnAdd()), b
 		value = strconv.FormatBool(b)
+	case "max_file_size":
+		n, perr := store.ParseByteSize(value)
+		if perr != nil {
+			return "", util.Errf("max_file_size: %v", perr)
+		}
+		if err := store.ValidateMaxFileSize(n); err != nil {
+			return "", util.Errf("%v", err)
+		}
+		cur := s.EffectiveMaxFileSize()
+		old = store.FormatByteSize(cur)
+		if n > cur {
+			// An agent may only narrow what it can ingest; raising the limit is a
+			// human step, and above the default it needs the terminal prompt too.
+			if v, ok := a.agentVar(); ok {
+				return "", util.Policyf("refusing to raise max_file_size to %s: this looks like it is running inside an agent harness (%s). Raising max_file_size is a human step: run `skigard config set max_file_size %s` in a normal terminal", store.FormatByteSize(n), v, store.FormatByteSize(n))
+			}
+		}
+		// Raising above the default is a human step; lowering, even to a value
+		// still above the default, only narrows and needs no prompt.
+		human = n > store.DefaultMaxFileSize && n > cur
+		value = strconv.FormatInt(n, 10)
 	case "review_harness":
 		// "auto" clears the saved choice so the first detected reviewer is used again.
 		old = a.DefaultReviewHarness(*s)
@@ -130,6 +153,9 @@ func (a *App) ConfigSet(key, value string, confirm Confirmer) (old string, err e
 	case "install_on_add":
 		on := value == "true"
 		s.InstallOnAdd = &on
+	case "max_file_size":
+		n, _ := strconv.ParseInt(value, 10, 64) // validated and normalised above
+		s.MaxFileSize = store.ByteSize(n)
 	}
 	if err := s.Validate(); err != nil {
 		return "", util.Errf("%v", err)
@@ -148,8 +174,11 @@ func (a *App) ConfigSet(key, value string, confirm Confirmer) (old string, err e
 
 // confirmWhy says what a human is confirming, for the prompt.
 func confirmWhy(key string) string {
-	if key == "install_on_add" {
+	switch key {
+	case "install_on_add":
 		return "this decides whether `skigard add` installs into your agents"
+	case "max_file_size":
+		return "this decides the largest single file skigard will ingest and scan"
 	}
 	return "this decides what `skigard add` may install without asking you"
 }

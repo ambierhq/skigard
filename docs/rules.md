@@ -21,7 +21,7 @@ Accepted findings (`approve --accept REASON`) and rules allowed for a source (`s
 | `SKG-EXEC-006` | persistence | EXEC | medium | shell startup or scheduler persistence (prose-low) |
 | `SKG-FS-001` | binary-file | FS | high | binary or non-UTF-8 file that cannot be reviewed (makes coverage partial) |
 | `SKG-FS-002` | executable-binary | FS | high | native executable (ELF, Mach-O, PE) |
-| `SKG-FS-003` | large-file | FS | medium | file too large to inspect (makes coverage partial) |
+| `SKG-FS-003` | large-file | FS | medium | file larger than `settings.max_file_size` (default 16 MiB), or over the scan budget, so it was not inspected (makes coverage partial) |
 | `SKG-FS-004` | executable-file | FS | medium | executable bit set |
 | `SKG-FS-005` | script-present | FS | low | bundled script (reminder to read its code) |
 | `SKG-FS-006` | asset-not-inspected | FS | info | known binary asset (image, font, pdf); contents not inspected |

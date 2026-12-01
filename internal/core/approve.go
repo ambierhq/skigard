@@ -84,7 +84,11 @@ func (a *App) Approve(name string, o ApproveOpts) (*Approved, error) {
 	if err != nil {
 		return nil, err
 	}
-	rep, err := scan.Scan(dir, a.scanOpts(name, nil, nil))
+	sopts, err := a.scanOpts(name, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	rep, err := scan.Scan(dir, sopts)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +99,11 @@ func (a *App) Approve(name string, o ApproveOpts) (*Approved, error) {
 				accepted = append(accepted, scan.Accepted{Key: f.Key, Reason: o.Accept, Expires: o.AcceptExpires})
 			}
 		}
-		if rep, err = scan.Scan(dir, a.scanOpts(name, accepted, nil)); err != nil {
+		sopts, err := a.scanOpts(name, accepted, nil)
+		if err != nil {
+			return nil, err
+		}
+		if rep, err = scan.Scan(dir, sopts); err != nil {
 			return nil, err
 		}
 	}
@@ -186,7 +194,11 @@ func (a *App) promote(meta *store.Meta, dir string, rep *scan.Report, rev *revie
 	}
 	stage := filepath.Join(a.Home.SkillsDir(), ".staging-"+util.RandomHex(6))
 	defer func() { _ = util.RemoveAll(stage) }()
-	if _, err := safefs.CopyTree(dir, stage, safefs.DefaultLimits()); err != nil {
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return "", err
+	}
+	if _, err := safefs.CopyTree(dir, stage, lim); err != nil {
 		return "", err
 	}
 	if err := os.Chmod(stage, 0o755); err != nil {

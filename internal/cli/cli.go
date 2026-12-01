@@ -61,7 +61,7 @@ func init() {
 		{"install", "NAME... | --plugin P", "install approved skills into harnesses", cmdInstall},
 		{"uninstall", "[NAME...]", "remove skills installed by skigard", cmdUninstall},
 		{"sync", "[--installed]", "install every approved skill into the default harnesses; --installed only refreshes the installs skigard already made (creates none)", cmdSync},
-		{"config", "get [KEY] | set KEY VALUE", "read or change mode, threshold, auto_review, review_harness, marketplace and install_on_add (turning mode, threshold or install_on_add on is human only)", cmdConfig},
+		{"config", "get [KEY] | set KEY VALUE", "read or change mode, threshold, auto_review, review_harness, marketplace, install_on_add and max_file_size (turning mode, threshold or install_on_add on, or raising max_file_size above 16MiB, is human only)", cmdConfig},
 		{"verify", "[--strict] [--require-human]", "check lock, store, installs and marketplace if built (CI-friendly)", cmdVerify},
 		{"lock", "upgrade|protect [NAME...]", "upgrade lock entries to hash version 2 (only if the old hash still matches)", cmdLock},
 		{"init-ci", "[--version X.Y.Z] [--action-sha SHA]", "write a GitHub workflow that runs skigard verify", cmdInitCI},

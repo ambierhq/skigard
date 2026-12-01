@@ -55,7 +55,7 @@ func (a *App) Add(ctx context.Context, src string, o AddOpts) ([]*Quarantined, e
 	if err != nil {
 		return nil, err
 	}
-	f, err := a.Fetcher.Fetch(ctx, spec)
+	f, err := a.fetch(ctx, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,11 @@ func (a *App) place(srcDir string, meta *store.Meta, fetched *source.ExecSet) (*
 	if !meta.InPlace {
 		os.RemoveAll(a.Home.BasePath(meta.Name)) // a stale baseline belongs to a replaced in-place adoption
 	}
-	res, err := safefs.CopyTree(srcDir, dest, a.Fetcher.Limits)
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return nil, err
+	}
+	res, err := safefs.CopyTree(srcDir, dest, lim)
 	if err != nil {
 		os.RemoveAll(dest)
 		return nil, util.Errf("cannot take %s: %v", meta.Name, err)
@@ -182,7 +186,11 @@ func (a *App) place(srcDir string, meta *store.Meta, fetched *source.ExecSet) (*
 	if err := meta.Save(a.Home); err != nil {
 		return nil, err
 	}
-	rep, err := scan.Scan(dest, a.scanOpts(meta.Name, nil, nil))
+	o, err := a.scanOpts(meta.Name, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	rep, err := scan.Scan(dest, o)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +295,7 @@ func (a *App) updateOne(ctx context.Context, man *store.Manifest, ls *store.Lock
 	if err != nil {
 		return fail("cannot update: %v", err)
 	}
-	f, err := a.Fetcher.Fetch(ctx, spec)
+	f, err := a.fetch(ctx, spec)
 	if err != nil {
 		return fail("fetch failed: %v", err)
 	}

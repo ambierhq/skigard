@@ -100,7 +100,11 @@ func (a *App) Review(ctx context.Context, name string, o ReviewOpts) (*review.Re
 		return nil, util.Errf("the %s reviewer template is unverified (%s); pass --allow-unverified to use it anyway", t.ID, t.Note)
 	}
 	dir := a.Home.QuarantineSkill(name)
-	rep, err := scan.Scan(dir, a.scanOpts(name, nil, nil))
+	sopts, err := a.scanOpts(name, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	rep, err := scan.Scan(dir, sopts)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +172,11 @@ func (a *App) ManualPrompt(name string) (string, error) {
 		return "", err
 	}
 	dir := a.Home.QuarantineSkill(name)
-	rep, err := scan.Scan(dir, a.scanOpts(name, nil, nil))
+	sopts, err := a.scanOpts(name, nil, nil)
+	if err != nil {
+		return "", err
+	}
+	rep, err := scan.Scan(dir, sopts)
 	if err != nil {
 		return "", err
 	}

@@ -172,6 +172,7 @@ Settings live in the `[settings]` table of `skigard.toml` and are read and chang
 | `auto_review` | `true`, `false` | `true` | run the agent review on every `add` and `update` with the saved `review_harness`, else the first detected verified reviewer (sends the skill to a model provider) |
 | `review_harness` | `auto` or a harness id (`claude-code`, `pi`, `omp`, ...) | `auto` | the reviewer: `auto` uses the first detected, verified one; `config get review_harness` shows what would run |
 | `install_on_add` | `true`, `false` | `true` | whether `add` installs into the detected harnesses; `false` makes every `add` behave as `--no-install` (a default, not a boundary: `skigard install` still works, including in an agent). `set true` needs a human terminal and is refused in an agent; `set false` is allowed anywhere |
+| `max_file_size` | bytes, or a size such as `16MB`, `16MiB`, `16384KiB` | `16MiB` | the largest single file `add` ingests and the scanner inspects (`SKG-FS-003` and partial coverage above it). `1MiB` minimum, `64MiB` maximum. Every suffix is binary, so `MB` means `MiB`. The extracted-tree and compressed-archive caps scale with it: `max(128MiB, 16 × max_file_size)` and `max(64MiB, 8 × max_file_size)` (256 MiB / 128 MiB at the default). Raising it above `16MiB` needs a human terminal; in an agent any raise is refused and lowering it is allowed |
 
 ```sh
 skigard config get                      # show all settings
@@ -179,11 +180,12 @@ skigard config set mode strict          # human approval for everything
 skigard config set threshold 8
 skigard config set auto_review false
 skigard config set install_on_add false # approve on add, install separately
+skigard config set max_file_size 32MiB   # human only: raise the 16MiB per-file limit
 ```
 
 Output is coloured and tidied (tables, grouped scan findings, rendered `show`) only on a terminal. Pipes, files, `--json`, `--plain` (on `show` and `scan`) and `NO_COLOR` stay plain text, and everything from a skill is escaped first. While a reviewer runs on a terminal, a spinner with the elapsed time is drawn on stderr.
 
-Per run, `add` takes `--mode`, `--threshold`, `--review`, `--quarantine-only`, `--no-install` and `--force-install` (human terminal only). `config set mode|threshold` and `config set install_on_add true` also need a human terminal.
+Per run, `add` takes `--mode`, `--threshold`, `--review`, `--quarantine-only`, `--no-install` and `--force-install` (human terminal only). `config set mode|threshold`, `config set install_on_add true` and raising `max_file_size` above the default also need a human terminal.
 
 Installing a skill only where a project needs it (nothing global) is a setting plus `install --scope project`: see [Install a skill only into one project](docs/project-installs.md).
 

@@ -109,6 +109,9 @@ type Options struct {
 	Now         time.Time
 	// SkippedLinks are symlinks dropped while fetching (relative to the skill).
 	SkippedLinks []string
+	// MaxFileBytes is the largest file the scanner will read; 0 means
+	// DefaultMaxFileBytes. settings.max_file_size feeds it.
+	MaxFileBytes int64
 	// AllowRules maps a rule ID to the reason a human allowed it for this
 	// skill's source (skigard allow). Like Accepted, it can only suppress
 	// medium and below, never high or critical.
