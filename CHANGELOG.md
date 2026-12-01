@@ -5,6 +5,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-01
+
 ### Added
 
 - **`settings.max_file_size` makes large vendored files ingest and scan**, so a skill whose bundle exceeds the old per-file caps is no longer rejected or only partly scanned. The default is 16 MiB (16777216 bytes; the old ingest cap was 8 MiB and the scanner stopped reading at 2 MiB), the minimum is 1 MiB and the maximum is 64 MiB. `skigard config set max_file_size 32MB` takes bytes or a size with a unit (`16MB`, `16MiB`, `16384KiB`; every suffix is binary, so `MB` means `MiB`), and `skigard.toml` accepts either form too (it is written back as a byte count). It applies to ingest (`add`, `update`, `adopt`'s baseline rebuild, `edit`/`adopt`, approve, install, marketplace and `migrate`), to the scanner's per-file limit and to its total budget, and it is validated when `skigard.toml` is loaded. The extracted-tree and compressed-archive caps scale with it too: `max(128 MiB, 16 × max_file_size)` and `max(64 MiB, 8 × max_file_size)`, which at the 16 MiB default are 256 MiB and 128 MiB (previously a fixed 128 MiB and 64 MiB); entry, depth and compression-ratio limits are unchanged. Lowering it is allowed anywhere, including in an agent; any raise is refused in a detected agent, and raising it above the 16 MiB default also needs a human terminal, like `mode` and `threshold`.
@@ -225,7 +227,8 @@ publisher step (a templating error in the token settings, fixed in #26), so the 
   winget step timed out; the Homebrew formula was pushed by hand too. The workflow now does both in separate jobs.
 - The `v0.1.1` build provenance attestations were added after the release (`gh attestation verify ... --repo ambierhq/skigard` works). Checksums are signed with cosign.
 
-[Unreleased]: https://github.com/ambierhq/skigard/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/ambierhq/skigard/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/ambierhq/skigard/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ambierhq/skigard/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ambierhq/skigard/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ambierhq/skigard/compare/v0.3.0...v0.4.0
