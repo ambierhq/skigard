@@ -29,12 +29,13 @@ type Limits struct {
 	MaxRatio        int64 // extracted / compressed
 }
 
-// DefaultLimits are conservative defaults.
+// DefaultLimits are conservative defaults. MaxFileBytes is the same 16 MiB as
+// settings.max_file_size, so call sites without a home behave like a default one.
 func DefaultLimits() Limits {
 	return Limits{
 		MaxArchiveBytes: 64 << 20,
 		MaxTotalBytes:   128 << 20,
-		MaxFileBytes:    8 << 20,
+		MaxFileBytes:    16 << 20,
 		MaxEntries:      10000,
 		MaxDepth:        32,
 		MaxRatio:        300,

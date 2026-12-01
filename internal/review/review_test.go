@@ -35,7 +35,12 @@ func TestBuildInput(t *testing.T) {
 	if in.Included[0] != "SKILL.md" || len(in.Skipped) != 2 {
 		t.Fatalf("included=%v skipped=%v", in.Included, in.Skipped)
 	}
-	if !strings.Contains(in.Prompt, "Files NOT shown") || !strings.Contains(in.Prompt, "UNTRUSTED") && !strings.Contains(in.Prompt, "untrusted") {
+	// A large text file is shown truncated, not dropped, and still counts as
+	// partial coverage.
+	if !strings.Contains(strings.Join(in.Included, ","), "big.txt") || !strings.Contains(in.Prompt, "truncated after") {
+		t.Fatalf("large text file was not truncated into the prompt: included=%v", in.Included)
+	}
+	if !strings.Contains(in.Prompt, "shown only in part") || !strings.Contains(in.Prompt, "UNTRUSTED") && !strings.Contains(in.Prompt, "untrusted") {
 		t.Fatal("prompt missing guards")
 	}
 	in2, _ := BuildInput(d, "demo", rep)

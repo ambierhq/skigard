@@ -496,3 +496,34 @@ func TestChainNeedsRealDotfile(t *testing.T) {
 		t.Fatalf("property access formed a chain: %+v", r.Findings)
 	}
 }
+
+func TestLargeFileIsInspectedWithinTheLimit(t *testing.T) {
+	unit := `var a=1;function b(c){return fetch("https://example.com/api?q="+c)};`
+	var sb strings.Builder
+	for sb.Len() < 10<<20 {
+		sb.WriteString(unit)
+	}
+	root := mk(t, map[string]string{"SKILL.md": okSkill, "vendor/big.cjs": sb.String()})
+	start := time.Now()
+	r, err := Scan(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	took := time.Since(start)
+	t.Logf("10 MB minified scan took %s", took)
+	if !raceEnabled && took > 10*time.Second {
+		t.Fatalf("scanning a 10 MB minified file took %s", took)
+	}
+	if r.Coverage != CoverageComplete || has(r, "SKG-FS-003") {
+		t.Fatalf("large file not inspected: coverage=%s findings=%+v", r.Coverage, r.Findings)
+	}
+	// The rules really did run over the long line, not just the file header.
+	if !has(r, "SKG-NET-002") && !has(r, "SKG-NET-003") {
+		t.Fatalf("no network finding in the bundle: %+v", r.Findings)
+	}
+	// A lower limit makes the same file too large, and coverage partial.
+	r2, _ := Scan(root, Options{MaxFileBytes: 8 << 20})
+	if r2.Coverage != CoveragePartial || !has(r2, "SKG-FS-003") {
+		t.Fatalf("8 MiB limit: coverage=%s findings=%+v", r2.Coverage, r2.Findings)
+	}
+}

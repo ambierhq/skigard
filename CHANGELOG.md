@@ -5,6 +5,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`settings.max_file_size` makes large vendored files ingest and scan**, so a skill whose bundle exceeds the old per-file caps is no longer rejected or only partly scanned. The default is 16 MiB (16777216 bytes; the old ingest cap was 8 MiB and the scanner stopped reading at 2 MiB), the minimum is 1 MiB and the maximum is 64 MiB. `skigard config set max_file_size 32MB` takes bytes or a size with a unit (`16MB`, `16MiB`, `16384KiB`; every suffix is binary, so `MB` means `MiB`), and `skigard.toml` accepts either form too (it is written back as a byte count). It applies to ingest (`add`, `update`, `adopt`'s baseline rebuild, `edit`/`adopt`, approve, install, marketplace and `migrate`), to the scanner's per-file limit and to its total budget, and it is validated when `skigard.toml` is loaded. Lowering it is allowed anywhere, including in an agent; any raise is refused in a detected agent, and raising it above the 16 MiB default also needs a human terminal, like `mode` and `threshold`.
+- **A large text file is now shown to the reviewer, truncated with a marker, instead of being dropped.** The advisory reviewer receives at most 128 KiB of one file with an explicit `skigard: truncated` line, and the file is listed as partly shown, so review coverage stays partial and the reviewer can only raise concern.
+
+### Changed
+
+- **The scanner inspects every file up to `max_file_size`.** Its per-file limit is 16 MiB (was 2 MiB) and its total budget grows to four files' worth (64 MiB by default, up to the 128 MiB ingest total), so raising the setting cannot make one file exhaust the tree budget. `SKG-FS-003` still marks a file above the limit (or a full budget) and makes coverage partial. Long minified lines are handled without skipping them: evidence is capped before secret masking and invisible-character detection avoids a full rune copy, so a 10 MB one-line bundle scans in about a second.
+- **Ingest defaults.** `safefs.DefaultLimits().MaxFileBytes` is now 16 MiB, matching the default setting, so call sites and tests without a home behave like a default home. The 128 MiB extracted-size, 64 MiB archive and 10,000-entry limits are unchanged.
+
 ## [0.6.0] - 2026-11-30
 
 ### Added

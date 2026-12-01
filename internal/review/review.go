@@ -106,12 +106,54 @@ type Input struct {
 	files      map[string]string
 }
 
-const maxPromptBytes = 200 << 10
+const (
+	maxPromptBytes = 200 << 10
+	// maxFilePromptBytes is how much of one large text file is shown to the
+	// reviewer before a truncation marker. A 10 MB vendored bundle is cut here
+	// instead of being dropped outright, so the reviewer still sees its head.
+	maxFilePromptBytes = 128 << 10
+)
+
+// readPromptFile returns at most maxFilePromptBytes of a file for the reviewer
+// prompt, and whether it was cut. ok is false for a file that cannot be read or
+// whose (visible) bytes are binary: those are not reviewable as text.
+func readPromptFile(p string) (body string, truncated, ok bool) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", false, false
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxFilePromptBytes+1))
+	if err != nil {
+		return "", false, false
+	}
+	if len(data) > maxFilePromptBytes {
+		data, truncated = data[:maxFilePromptBytes], true
+	}
+	// A cut can split a multi-byte character; drop the partial tail instead of
+	// sending invalid UTF-8. A whole file that is invalid is binary.
+	for len(data) > 0 && !utf8.Valid(data) {
+		if !truncated {
+			return "", false, false
+		}
+		data = data[:len(data)-1]
+	}
+	if bytes.IndexByte(data, 0) >= 0 {
+		return "", false, false
+	}
+	if !truncated {
+		return string(data), false, true
+	}
+	return string(data), true, true
+}
 
 // BuildInput assembles the reviewer prompt from a skill directory. Files that
 // do not fit, or are not text, are listed as skipped (which makes coverage partial).
 func BuildInput(dir, name string, rep *scan.Report) (*Input, error) {
-	type file struct{ rel, body string }
+	type file struct {
+		rel, body string
+		truncated bool
+	}
 	var files []file
 	skipped := []string{}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -128,16 +170,18 @@ func BuildInput(dir, name string, rep *scan.Report) (*Input, error) {
 			skipped = append(skipped, rel)
 			return nil
 		}
-		if info.Size() > maxPromptBytes {
+		body, truncated, ok := readPromptFile(p)
+		if !ok {
 			skipped = append(skipped, rel)
 			return nil
 		}
-		data, err := os.ReadFile(p) //nolint:gosec // walks skigard-owned quarantine (mode 0700), not attacker-writable
-		if err != nil || bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
+		if truncated {
+			// The reviewer sees only part of it, so coverage is partial and the
+			// file is named in the prompt. The marker is skigard's own text.
 			skipped = append(skipped, rel)
-			return nil
+			body += fmt.Sprintf("\n... [skigard: truncated after %d of %d bytes; the rest was not shown to you] ...\n", len(body), info.Size())
 		}
-		files = append(files, file{rel, string(data)})
+		files = append(files, file{rel: rel, body: body, truncated: truncated})
 		return nil
 	})
 	if err != nil {
@@ -180,7 +224,9 @@ func BuildInput(dir, name string, rep *scan.Report) (*Input, error) {
 	for _, f := range files {
 		block := fmt.Sprintf("\n=== BEGIN FILE %s path=%s ===\n%s\n=== END FILE %s ===\n", token, f.rel, f.body, token)
 		if used+len(block) > maxPromptBytes {
-			skipped = append(skipped, f.rel)
+			if !f.truncated { // a truncated file is already listed; do not list it twice
+				skipped = append(skipped, f.rel)
+			}
 			continue
 		}
 		used += len(block)
@@ -189,9 +235,15 @@ func BuildInput(dir, name string, rep *scan.Report) (*Input, error) {
 		in.files[f.rel] = f.body
 	}
 	sort.Strings(skipped)
-	in.Skipped = skipped
-	if len(skipped) > 0 {
-		fmt.Fprintf(&b, "\nFiles NOT shown to you (too large or binary): %s\n", strings.Join(skipped, ", "))
+	deduped := skipped[:0]
+	for i, s := range skipped {
+		if i == 0 || s != skipped[i-1] {
+			deduped = append(deduped, s)
+		}
+	}
+	in.Skipped = deduped
+	if len(deduped) > 0 {
+		fmt.Fprintf(&b, "\nFiles shown only in part or not at all (too large or binary): %s\n", strings.Join(deduped, ", "))
 	}
 	b.WriteString("\nReturn the JSON object now.\n")
 	in.Prompt = b.String()

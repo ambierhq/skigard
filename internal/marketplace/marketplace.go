@@ -42,6 +42,8 @@ func Render(h store.Home, dest, defaultOwner string) error {
 	for p := range man.Plugins {
 		pnames = append(pnames, p)
 	}
+	lim := safefs.DefaultLimits()
+	lim.MaxFileBytes = man.Settings.EffectiveMaxFileSize()
 	sort.Strings(pnames)
 	entries := []map[string]any{}
 	for _, pname := range pnames {
@@ -61,7 +63,7 @@ func Render(h store.Home, dest, defaultOwner string) error {
 			if st, err := hash.Check(h.SkillDir(s), ls.Identity()); err != nil || !st.OK() {
 				return util.Errf("skill %q does not match its approved hash; skills/ is read-only and must not be edited in place. Run `skigard verify`; if the edit was intentional run `skigard adopt %s`, and make future edits with `skigard edit %s`", s, s, s)
 			}
-			if _, err := safefs.CopyTree(h.SkillDir(s), filepath.Join(pdir, "skills", s), safefs.DefaultLimits()); err != nil {
+			if _, err := safefs.CopyTree(h.SkillDir(s), filepath.Join(pdir, "skills", s), lim); err != nil {
 				return err
 			}
 			digest.Write([]byte(ls.ContentHash))

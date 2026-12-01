@@ -118,6 +118,10 @@ func (a *App) MigrateSkm(repo string) (*MigrateResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	lim, err := a.ingestLimits()
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range entries {
 		name := e.Name()
 		if !e.IsDir() || name[0] == '.' {
@@ -147,7 +151,7 @@ func (a *App) MigrateSkm(repo string) (*MigrateResult, error) {
 		if err := util.RemoveAll(dest); err != nil {
 			return res, err
 		}
-		if _, err := safefs.CopyTree(src, dest, safefs.DefaultLimits()); err != nil {
+		if _, err := safefs.CopyTree(src, dest, lim); err != nil {
 			os.RemoveAll(dest)
 			res.Skipped[name] = "cannot import: " + err.Error()
 			continue
@@ -170,7 +174,11 @@ func (a *App) MigrateSkm(repo string) (*MigrateResult, error) {
 			res.Skipped[name] = err.Error()
 			continue
 		}
-		rep, err := scan.Scan(dest, a.scanOpts(name, nil, nil))
+		sopts, err := a.scanOpts(name, nil, nil)
+		if err != nil {
+			return res, err
+		}
+		rep, err := scan.Scan(dest, sopts)
 		if err != nil {
 			return res, err
 		}

@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -19,12 +20,36 @@ import (
 )
 
 const (
-	maxTextBytes  = 2 << 20
-	maxTotalBytes = 64 << 20
-	maxFiles      = 10000
-	perRuleCap    = 5
-	safetyClaim   = "not-proven-safe"
+	// DefaultMaxFileBytes is the per-file inspection limit when the caller does
+	// not set one: the same 16 MiB as the default settings.max_file_size.
+	DefaultMaxFileBytes int64 = 16 << 20
+	// defaultMaxTotalBytes is the whole-skill budget. It grows with a larger
+	// per-file limit (see inspectBudget), up to the 128 MiB ingest total.
+	defaultMaxTotalBytes int64 = 64 << 20
+	maxInspectBytes      int64 = 128 << 20
+	maxFiles                   = 10000
+	perRuleCap                 = 5
+	safetyClaim                = "not-proven-safe"
+	// maxEvidenceBytes caps the raw line handed to MaskSecrets and OneLine. It is
+	// far more than the 160 characters shown, so normal files are unchanged,
+	// while a minified bundle's multi-megabyte line stays cheap to mask.
+	maxEvidenceBytes = 64 << 10
 )
+
+// inspectBudget turns a per-file limit into the per-file and whole-skill
+// budgets. The total is at least four files' worth (never less than 64 MiB) and
+// never more than the 128 MiB ingest total, so raising max_file_size cannot make
+// one inspected file use up the whole remaining tree.
+func inspectBudget(maxFile int64) (perFile, total int64) {
+	if maxFile <= 0 {
+		maxFile = DefaultMaxFileBytes
+	}
+	perFile = min(maxFile, maxInspectBytes)
+	if perFile > maxInspectBytes/4 {
+		return perFile, maxInspectBytes
+	}
+	return perFile, max(defaultMaxTotalBytes, perFile*4)
+}
 
 var scriptExt = map[string]bool{".sh": true, ".bash": true, ".zsh": true, ".py": true, ".js": true, ".mjs": true,
 	".cjs": true, ".ts": true, ".rb": true, ".pl": true, ".ps1": true, ".bat": true, ".php": true, ".lua": true}
@@ -56,6 +81,9 @@ func (s *state) add(id, file string, line int, msg, evidence string, sev Severit
 		s.more[id]++
 		return
 	}
+	if len(evidence) > maxEvidenceBytes {
+		evidence = evidence[:maxEvidenceBytes]
+	}
 	ev := util.OneLine(util.MaskSecrets(evidence), 160)
 	s.rep.Findings = append(s.rep.Findings, Finding{
 		Rule: id, Name: name, Family: family, Severity: sev, File: file, Line: line,
@@ -86,6 +114,7 @@ func Scan(root string, opts Options) (*Report, error) {
 	}
 
 	var total int64
+	perFile, totalBudget := inspectBudget(opts.MaxFileBytes)
 	nfiles := 0
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, werr error) error {
 		if werr != nil {
@@ -125,9 +154,16 @@ func Scan(root string, opts Options) (*Report, error) {
 			st.addStructural("SKG-FS-004", rel, 0, "file has the executable bit set", "")
 		}
 		total += info.Size()
-		if info.Size() > maxTextBytes || total > maxTotalBytes {
+		if info.Size() > perFile {
 			fi.Kind = "large"
-			st.addStructural("SKG-FS-003", rel, 0, "file too large to inspect", "")
+			st.addStructural("SKG-FS-003", rel, 0, fmt.Sprintf("file too large to inspect (limit %d bytes; see settings.max_file_size)", perFile), "")
+			rep.Coverage = CoveragePartial
+			rep.Files = append(rep.Files, fi)
+			return nil
+		}
+		if total > totalBudget {
+			fi.Kind = "large"
+			st.addStructural("SKG-FS-003", rel, 0, fmt.Sprintf("file not inspected: the scan budget of %d bytes is full (see settings.max_file_size)", totalBudget), "")
 			rep.Coverage = CoveragePartial
 			rep.Files = append(rep.Files, fi)
 			return nil
@@ -217,16 +253,35 @@ func invisible(r rune) bool {
 // content. A zero-width joiner or non-joiner between two non-ASCII characters
 // (Indic and Arabic-script shaping, emoji sequences) is ordinary text and does
 // not count; between ASCII, or at the edge of a word, it still does.
+//
+// It decodes runes as it goes instead of converting the whole line, because a
+// minified file can be one line of many megabytes.
 func hasHidden(line string) bool {
-	rs := []rune(line)
-	for i, r := range rs {
-		if !invisible(r) {
-			continue
+	// An all-ASCII line cannot hold one (the lowest invisible rune is U+00AD),
+	// so skip decoding minified lines that only contain ASCII.
+	ascii := true
+	for i := 0; i < len(line); i++ {
+		if line[i] >= utf8.RuneSelf {
+			ascii = false
+			break
 		}
-		if (r == 0x200c || r == 0x200d) && i > 0 && i+1 < len(rs) && joinable(rs[i-1]) && joinable(rs[i+1]) {
-			continue
+	}
+	if ascii {
+		return false
+	}
+	var prev rune
+	hasPrev := false
+	for i := 0; i < len(line); {
+		r, size := utf8.DecodeRuneInString(line[i:])
+		i += size
+		if invisible(r) {
+			joiner := (r == 0x200c || r == 0x200d) && hasPrev && joinable(prev)
+			next, _ := utf8.DecodeRuneInString(line[i:])
+			if !joiner || i >= len(line) || !joinable(next) {
+				return true
+			}
 		}
-		return true
+		prev, hasPrev = r, true
 	}
 	return false
 }

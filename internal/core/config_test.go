@@ -101,3 +101,53 @@ func TestConfigMarketplace(t *testing.T) {
 		t.Fatalf("got %q", v)
 	}
 }
+
+func TestConfigMaxFileSize(t *testing.T) {
+	a, _ := newApp(t)
+	if v, err := a.ConfigGet("max_file_size"); err != nil || v != "16MiB" {
+		t.Fatalf("default max_file_size: %q %v", v, err)
+	}
+	for _, bad := range []string{"0", "512KB", "65MB", "1.5MB", "lots"} {
+		if _, err := a.ConfigSet("max_file_size", bad, yes); err == nil {
+			t.Errorf("max_file_size %q accepted", bad)
+		}
+	}
+	// Lowering it needs no human and works in an agent.
+	inAgent(a)
+	if old, err := a.ConfigSet("max_file_size", "8MB", nil); err != nil || old != "16MiB" {
+		t.Fatalf("lowering inside an agent: %q %v", old, err)
+	}
+	if v, _ := a.ConfigGet("max_file_size"); v != "8MiB" {
+		t.Fatalf("got %q", v)
+	}
+	// Any raise is refused in an agent, even back to the default.
+	called := false
+	confirm := func(string, string) error { called = true; return nil }
+	if _, err := a.ConfigSet("max_file_size", "16MiB", confirm); err == nil || !strings.Contains(err.Error(), "inside an agent") {
+		t.Fatalf("raising inside an agent: %v", err)
+	}
+	if called {
+		t.Fatal("the prompt ran inside an agent")
+	}
+	if _, err := a.ConfigSet("max_file_size", "4MiB", nil); err != nil {
+		t.Fatalf("further lowering inside an agent: %v", err)
+	}
+
+	// Outside an agent, raising above the default needs the terminal prompt.
+	a2, _ := newApp(t)
+	if _, err := a2.ConfigSet("max_file_size", "32MB", nil); err == nil {
+		t.Fatal("raising above the default without a confirmer")
+	}
+	asked := 0
+	if old, err := a2.ConfigSet("max_file_size", "32MB", func(string, string) error { asked++; return nil }); err != nil || old != "16MiB" || asked != 1 {
+		t.Fatalf("raise above the default: %q %v %d", old, err, asked)
+	}
+	if v, _ := a2.ConfigGet("max_file_size"); v != "32MiB" {
+		t.Fatalf("got %q", v)
+	}
+	// Lowering a value that is still above the default is not a human step.
+	inAgent(a2)
+	if old, err := a2.ConfigSet("max_file_size", "24MiB", nil); err != nil || old != "32MiB" {
+		t.Fatalf("lowering above the default inside an agent: %q %v", old, err)
+	}
+}
