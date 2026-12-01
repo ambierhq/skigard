@@ -49,12 +49,19 @@ func (r rule) maybe(lower string) bool {
 			}
 			continue
 		}
-		all := true
-		for _, part := range strings.Split(k, "&") {
+		// An "a&b" entry needs both substrings. Cut instead of Split: this runs
+		// for every line, and a split allocated a slice per entry per line.
+		all, rest := true, k
+		for {
+			part, tail, found := strings.Cut(rest, "&")
 			if !strings.Contains(lower, part) {
 				all = false
 				break
 			}
+			if !found {
+				break
+			}
+			rest = tail
 		}
 		if all {
 			return true

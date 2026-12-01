@@ -290,9 +290,12 @@ func (s *state) scanText(rel, ext, text string) {
 	isDoc := docExt[ext]
 	isMD := ext == ".md" || ext == ".markdown" || ext == ".html" || ext == ".htm"
 	inFence := false
-	lines := strings.Split(text, "\n")
-	for i, raw := range lines {
-		n := i + 1
+	// SplitSeq yields one line at a time: a newline-dense file must not
+	// materialise a string per line (millions of them) just to visit them.
+	i := 0
+	for raw := range strings.SplitSeq(text, "\n") {
+		i++
+		n := i
 		line := strings.TrimSuffix(raw, "\r")
 		if i == 0 {
 			line = strings.TrimPrefix(line, "\ufeff")
@@ -325,7 +328,7 @@ func (s *state) scanText(rel, ext, text string) {
 			}
 			s.add(r.ID, rel, n, r.Msg, line, sev, r.Name, r.Family)
 		}
-		for _, m := range urlRe.FindAllString(line, 1) {
+		if m := urlRe.FindString(line); m != "" {
 			if !strings.Contains(m, "//localhost") && !strings.Contains(m, "//127.0.0.1") {
 				s.addStructural("SKG-NET-003", rel, n, "external URL", m)
 			}

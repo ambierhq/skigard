@@ -2,11 +2,13 @@ package review
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/ambierhq/skigard/internal/scan"
 )
@@ -167,4 +169,94 @@ func TestTemplatesNeverPutContentInArgv(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestBuildInputOmitsInvalidText is the adversarial large-binary case: a file
+// whose prefix is not valid UTF-8 must never reach the prompt as text, not even
+// shortened, and the UTF-8 backoff must not walk the whole prefix.
+func TestBuildInputOmitsInvalidText(t *testing.T) {
+	blob := strings.Repeat("\x80abc", 100<<10) // invalid UTF-8, no NUL, 400 KiB
+	d := skillDir(t, map[string]string{"bundle.bin": blob})
+	in, err := BuildInput(d, "demo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(in.Prompt, "\x80abc") {
+		t.Fatal("invalid UTF-8 file content reached the reviewer prompt")
+	}
+	if !strings.Contains(in.Prompt, "binary/not valid text, omitted; 409600 bytes") {
+		t.Fatalf("missing binary marker: %q", in.Prompt)
+	}
+	if _, ok := in.files["bundle.bin"]; ok {
+		t.Fatal("binary file was registered for quote verification")
+	}
+	if !containsString(in.Skipped, "bundle.bin") {
+		t.Fatalf("binary file not marked as skipped: %v", in.Skipped)
+	}
+}
+
+// TestBuildInputTruncatesOnARuneBoundary covers a cut in the middle of a
+// multi-byte character: the backoff is a few bytes, and the prompt stays valid
+// UTF-8.
+func TestBuildInputTruncatesOnARuneBoundary(t *testing.T) {
+	wide := strings.Repeat("\u2192", maxFilePromptBytes/3+100) // 3 bytes each, cut mid-rune
+	d := skillDir(t, map[string]string{"wide.txt": wide})
+	in, err := BuildInput(d, "demo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, ok := in.files["wide.txt"]
+	if !ok {
+		t.Fatalf("wide text file was not included: included=%v", in.Included)
+	}
+	if !utf8.ValidString(body) {
+		t.Fatal("truncated text is not valid UTF-8")
+	}
+	if !strings.Contains(body, "truncated after") {
+		t.Fatal("missing truncation marker")
+	}
+}
+
+// TestBuildInputBudgetBoundsMemory checks that many large files do not all keep
+// a 128 KiB head: only what fits the 200 KiB prompt is read into the prompt, and
+// the rest are listed by path and size.
+func TestBuildInputBudgetBoundsMemory(t *testing.T) {
+	extra := map[string]string{}
+	const n = 20
+	for i := 0; i < n; i++ {
+		extra[fmt.Sprintf("big/big%02d.txt", i)] = strings.Repeat("a", 200<<10)
+	}
+	d := skillDir(t, extra)
+	in, err := BuildInput(d, "demo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.Prompt) > maxPromptBytes+64<<10 {
+		t.Fatalf("prompt grew past its budget: %d bytes", len(in.Prompt))
+	}
+	if len(in.Included) > 4 {
+		t.Fatalf("too many large files included: %v", in.Included)
+	}
+	if len(in.Skipped) != n {
+		t.Fatalf("skipped %d files, want %d: %v", len(in.Skipped), n, in.Skipped)
+	}
+	retained := 0
+	for _, body := range in.files {
+		retained += len(body)
+	}
+	if retained > maxPromptBytes {
+		t.Fatalf("retained %d bytes of content for a %d byte budget", retained, maxPromptBytes)
+	}
+	if !strings.Contains(in.Prompt, "over the prompt budget") || !strings.Contains(in.Prompt, "big/big00.txt (") || !strings.Contains(in.Prompt, "bytes)") {
+		t.Fatal("skipped files are not listed by path and size")
+	}
+}
+
+func containsString(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
 }

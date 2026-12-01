@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -538,5 +539,44 @@ func TestInspectBudgetMatchesIngest(t *testing.T) {
 			t.Errorf("inspectBudget(%d) = %d/%d; ingest limits are %d/%d",
 				maxFile, perFile, total, lim.MaxFileBytes, lim.MaxTotalBytes)
 		}
+	}
+}
+
+func TestScanNewlineDenseFile(t *testing.T) {
+	if raceEnabled {
+		t.Skip("allocation and timing test; the race detector changes both")
+	}
+	var sb strings.Builder
+	sb.Grow(16 << 20)
+	for sb.Len() < 16<<20 {
+		sb.WriteString("x\n")
+	}
+	root := mk(t, map[string]string{"SKILL.md": okSkill, "notes.txt": sb.String()})
+	runtime.GC()
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	start := time.Now()
+	r, err := Scan(root, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	took := time.Since(start)
+	runtime.GC()
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	allocated := after.TotalAlloc - before.TotalAlloc
+	t.Logf("16 MiB newline-dense scan took %s, allocated %.1f MiB",
+		took, float64(allocated)/(1<<20))
+	if r.Coverage != CoverageComplete {
+		t.Fatalf("coverage: %s", r.Coverage)
+	}
+	// A string per line would be ~128 MiB of slice headers (and the old
+	// prefilter added ~1.2 GiB); the lazy iterator and the allocation-free
+	// prefilter stay near the size of the file.
+	if allocated > 128<<20 {
+		t.Fatalf("scanning a 16 MiB newline-dense file allocated %d MiB, want under 128 MiB", allocated>>20)
+	}
+	if took > 20*time.Second {
+		t.Fatalf("scanning a 16 MiB newline-dense file took %s", took)
 	}
 }

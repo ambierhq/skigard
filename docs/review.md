@@ -66,8 +66,10 @@ reviewer is advisory and can only raise concern.
   only `PATH`, `HOME`, locale and proxy variables, plus the credential prefixes that harness needs
   (for example `ANTHROPIC_*` for Claude). `GITHUB_TOKEN`, `AWS_*` (unless the harness needs it), SSH agent sockets and
   everything else are removed.
-- Files larger than the prompt budget (200 KB total) or not valid UTF-8 are listed as *not shown*. The result then has
-  `coverage: partial` and a "pass" is raised to "concerns".
+- A large text file is shown up to 128 KiB with a truncation marker. A file that is not valid UTF-8 is represented by a
+  marker line with its path and size only, never as text. The 200 KB prompt budget is applied while reading, so memory
+  stays bounded by the prompt; files left over are listed by path and size. Any of these makes the review's
+  `coverage: partial` and raises a "pass" to "concerns", so the reviewer can only raise concern.
 - 10 minute timeout, 1 MiB output cap.
 
 ## What happens to the answer
