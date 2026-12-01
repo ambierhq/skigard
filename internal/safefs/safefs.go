@@ -29,13 +29,23 @@ type Limits struct {
 	MaxRatio        int64 // extracted / compressed
 }
 
-// DefaultLimits are conservative defaults. MaxFileBytes is the same 16 MiB as
-// settings.max_file_size, so call sites without a home behave like a default one.
-func DefaultLimits() Limits {
+// DefaultLimits are the limits for the default settings.max_file_size (16 MiB),
+// so call sites and tests without a home behave like a default one.
+func DefaultLimits() Limits { return LimitsFor(16 << 20) }
+
+// LimitsFor returns limits scaled for settings.max_file_size. The extracted tree
+// may be 16 files' worth and the compressed archive 8 files' worth, never less
+// than 128 MiB and 64 MiB; the per-file cap is maxFile. Entry, depth and
+// compression-ratio limits do not scale. A skill with a large vendored bundle
+// therefore fits as long as its single files do.
+func LimitsFor(maxFile int64) Limits {
+	if maxFile <= 0 {
+		maxFile = 16 << 20
+	}
 	return Limits{
-		MaxArchiveBytes: 64 << 20,
-		MaxTotalBytes:   128 << 20,
-		MaxFileBytes:    16 << 20,
+		MaxArchiveBytes: max(64<<20, 8*maxFile),
+		MaxTotalBytes:   max(128<<20, 16*maxFile),
+		MaxFileBytes:    maxFile,
 		MaxEntries:      10000,
 		MaxDepth:        32,
 		MaxRatio:        300,

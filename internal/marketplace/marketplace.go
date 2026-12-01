@@ -42,8 +42,7 @@ func Render(h store.Home, dest, defaultOwner string) error {
 	for p := range man.Plugins {
 		pnames = append(pnames, p)
 	}
-	lim := safefs.DefaultLimits()
-	lim.MaxFileBytes = man.Settings.EffectiveMaxFileSize()
+	lim := safefs.LimitsFor(man.Settings.EffectiveMaxFileSize())
 	sort.Strings(pnames)
 	entries := []map[string]any{}
 	for _, pname := range pnames {

@@ -23,10 +23,10 @@ const (
 	// DefaultMaxFileBytes is the per-file inspection limit when the caller does
 	// not set one: the same 16 MiB as the default settings.max_file_size.
 	DefaultMaxFileBytes int64 = 16 << 20
-	// defaultMaxTotalBytes is the whole-skill budget. It grows with a larger
-	// per-file limit (see inspectBudget), up to the 128 MiB ingest total.
-	defaultMaxTotalBytes int64 = 64 << 20
-	maxInspectBytes      int64 = 128 << 20
+	// minInspectTotalBytes is the floor of the whole-skill budget, the same
+	// floor as safefs' extracted-tree cap. Above it the budget scales with the
+	// per-file limit (see inspectBudget).
+	minInspectTotalBytes int64 = 128 << 20
 	maxFiles                   = 10000
 	perRuleCap                 = 5
 	safetyClaim                = "not-proven-safe"
@@ -37,18 +37,14 @@ const (
 )
 
 // inspectBudget turns a per-file limit into the per-file and whole-skill
-// budgets. The total is at least four files' worth (never less than 64 MiB) and
-// never more than the 128 MiB ingest total, so raising max_file_size cannot make
-// one inspected file use up the whole remaining tree.
+// budgets. The total matches safefs' extracted-tree cap (16 files' worth, never
+// under 128 MiB), so anything ingest accepts can be inspected completely
+// instead of ending in SKG-FS-003 and partial coverage.
 func inspectBudget(maxFile int64) (perFile, total int64) {
 	if maxFile <= 0 {
 		maxFile = DefaultMaxFileBytes
 	}
-	perFile = min(maxFile, maxInspectBytes)
-	if perFile > maxInspectBytes/4 {
-		return perFile, maxInspectBytes
-	}
-	return perFile, max(defaultMaxTotalBytes, perFile*4)
+	return maxFile, max(minInspectTotalBytes, 16*maxFile)
 }
 
 var scriptExt = map[string]bool{".sh": true, ".bash": true, ".zsh": true, ".py": true, ".js": true, ".mjs": true,

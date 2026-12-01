@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ambierhq/skigard/internal/safefs"
 )
 
 func mk(t *testing.T, files map[string]string) string {
@@ -525,5 +527,16 @@ func TestLargeFileIsInspectedWithinTheLimit(t *testing.T) {
 	r2, _ := Scan(root, Options{MaxFileBytes: 8 << 20})
 	if r2.Coverage != CoveragePartial || !has(r2, "SKG-FS-003") {
 		t.Fatalf("8 MiB limit: coverage=%s findings=%+v", r2.Coverage, r2.Findings)
+	}
+}
+
+func TestInspectBudgetMatchesIngest(t *testing.T) {
+	for _, maxFile := range []int64{0, 1 << 20, 8 << 20, 16 << 20, 32 << 20, 64 << 20} {
+		perFile, total := inspectBudget(maxFile)
+		lim := safefs.LimitsFor(maxFile)
+		if perFile != lim.MaxFileBytes || total != lim.MaxTotalBytes {
+			t.Errorf("inspectBudget(%d) = %d/%d; ingest limits are %d/%d",
+				maxFile, perFile, total, lim.MaxFileBytes, lim.MaxTotalBytes)
+		}
 	}
 }

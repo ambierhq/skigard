@@ -175,8 +175,9 @@ const (
 	DefaultThreshold = scan.DefaultThreshold
 )
 
-// Bounds on settings.max_file_size. The ceiling is half of the 128 MiB ingest
-// total, so one file can never fill the tree budget.
+// Bounds on settings.max_file_size. The ceiling stays well below the derived
+// ingest total (16 files' worth, never under 128 MiB), so one file can never fill
+// the tree budget.
 const (
 	DefaultMaxFileSize int64 = 16 << 20
 	MinMaxFileSize     int64 = 1 << 20

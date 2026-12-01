@@ -91,15 +91,14 @@ func (a *App) scanOpts(name string, accepted []scan.Accepted, links []string) (s
 		MaxFileBytes: man.Settings.EffectiveMaxFileSize(), AllowRules: a.allowFor(name)}, nil
 }
 
-// ingestLimits are safefs' limits with settings.max_file_size for the per-file cap.
+// ingestLimits scales the ingest caps with settings.max_file_size: per-file,
+// extracted total and compressed archive all follow the setting.
 func (a *App) ingestLimits() (safefs.Limits, error) {
 	man, err := store.LoadManifest(a.Home)
 	if err != nil {
 		return safefs.Limits{}, err
 	}
-	lim := safefs.DefaultLimits()
-	lim.MaxFileBytes = man.Settings.EffectiveMaxFileSize()
-	return lim, nil
+	return safefs.LimitsFor(man.Settings.EffectiveMaxFileSize()), nil
 }
 
 // fetch downloads a source with the ingest limits from settings. The shared
