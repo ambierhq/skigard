@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dist="${1:?usage: npm-smoke.sh DIST VERSION}"; version="${2:?usage: npm-smoke.sh DIST VERSION}"
-W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
+W="$(mktemp -d)"; trap 'chmod -R u+w "$W"; rm -rf "$W"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 for v in $(env | grep -E '^(PI_|CLAUDE|CODEX|GEMINI|OPENCODE|CURSOR|GOOSE|AMP_)' | cut -d= -f1); do unset "$v"; done
 export npm_config_update_notifier=false npm_config_cache="$W/npm-cache"
