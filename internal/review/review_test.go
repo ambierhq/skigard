@@ -27,6 +27,24 @@ func skillDir(t *testing.T, extra map[string]string) string {
 	return d
 }
 
+func TestPiTemplateAllowsExtensions(t *testing.T) {
+	tpl, ok := TemplateFor("pi")
+	if !ok {
+		t.Fatal("missing pi template")
+	}
+	args := tpl.Args("system", "")
+	for _, flag := range args {
+		if flag == "--no-extensions" {
+			t.Fatal("pi provider extensions must be allowed")
+		}
+	}
+	for _, flag := range []string{"--no-tools", "--no-mcp", "--no-skills", "--no-session", "--no-context-files", "--no-prompt-templates"} {
+		if !strings.Contains(" "+strings.Join(args, " ")+" ", " "+flag+" ") {
+			t.Errorf("missing isolation flag %s", flag)
+		}
+	}
+}
+
 func TestBuildInput(t *testing.T) {
 	d := skillDir(t, map[string]string{"big.txt": strings.Repeat("a", maxPromptBytes+1), "bin": "a\x00b", "b.sh": "echo hi"})
 	rep, _ := scan.Scan(d, scan.Options{})

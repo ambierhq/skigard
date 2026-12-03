@@ -16,7 +16,7 @@ skigard review record NAME --verdict pass|concerns|fail --summary "..."   # stor
 
 | Harness | Status | How it is run |
 |---|---|---|
-| `pi` | verified, run end to end | `pi -p --no-tools --no-extensions --no-skills --no-mcp --no-session --no-context-files --no-prompt-templates --system-prompt ...` |
+| `pi` | verified, run end to end | `pi -p --no-tools --no-skills --no-mcp --no-session --no-context-files --no-prompt-templates --system-prompt ...` |
 | `omp` | verified, run end to end | `omp -p --no-tools --no-extensions --no-skills --no-rules --no-context-files --no-session --no-lsp --system-prompt ...` |
 | `claude-code` | verified, run end to end under Seatbelt on macOS | `claude -p --output-format text --tools "" --allowed-tools "" --permission-mode dontAsk --strict-mcp-config --setting-sources= --disable-slash-commands --no-session-persistence --system-prompt ...` |
 | `codex` | not supported | its read-only sandbox still lets commands read host files, so a tool-less run cannot be guaranteed |
@@ -33,8 +33,11 @@ prompt on stdin.
 
 The reviewer runs in two layers. Both are recorded with the review as `isolation`, and the approval screen shows it.
 
-**1. Policy (always).** Tools, MCP, extensions, skills and sessions are disabled with the harness's own flags; an empty
+**1. Policy (always).** Tools, MCP, skills and sessions are disabled with the harness's own flags; an empty
 temporary working directory; a scrubbed environment; the skill on stdin only, never in argv; a timeout and output caps.
+Pi may load its configured extensions, including provider extensions. Extensions execute code in the Pi process and can inspect or change prompts and responses, read accessible credentials and use permitted network access. Only use trusted Pi extensions; `--no-tools` does not confine their code. This also applies to Pi-backed merges and automatic reviews. Other reviewer templates disable extension discovery.
+
+Loading an extension does not guarantee it works: the scrubbed environment may omit its credentials, its files may be outside the sandbox allowlist, and the sandbox may block its endpoint.
 
 **2. OS sandbox (when one works here).**
 

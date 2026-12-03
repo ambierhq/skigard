@@ -1,6 +1,6 @@
 // Package review runs an agent harness as an advisory reviewer of a quarantined
-// skill. The reviewer gets the skill text on stdin with tools, MCP, extensions
-// and sessions disabled by the harness's own flags, in an empty working
+// skill. The reviewer gets the skill text on stdin with tools, MCP and sessions
+// disabled by the harness's own flags; Pi extensions can still load. It runs in an empty working
 // directory and a scrubbed environment, with a timeout and output caps. That is
 // isolation by policy: there is no OS-level filesystem or network isolation, so
 // a misbehaving harness binary could still read files or reach the network. Its
@@ -450,7 +450,7 @@ func Templates() []Template {
 			}, Note: "flags confirmed against `claude --help`"},
 		{ID: "pi", Bin: "pi", Verified: true, ConfigPaths: []string{".pi"}, LockDirs: []string{".pi/agent"}, EnvPrefixes: []string{"PI_", "ANTHROPIC_", "OPENAI_", "GEMINI_", "GOOGLE_", "AWS_", "OPENROUTER_"},
 			Args: func(system, model string) []string {
-				a := []string{"-p", "--no-tools", "--no-extensions", "--no-skills", "--no-mcp", "--no-session",
+				a := []string{"-p", "--no-tools", "--no-skills", "--no-mcp", "--no-session",
 					"--no-context-files", "--no-prompt-templates", "--system-prompt", system}
 				if model != "" {
 					a = append(a, "--model", model)
