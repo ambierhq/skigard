@@ -1,5 +1,7 @@
 # Add a skill
 
+Before adding, check `skigard config get`. If `auto_review` is on or `--review` is requested, explain that the skill contents may be sent to a reviewer model provider and obtain the user's consent for this add. This applies to local and private skills too. Without consent, use `--quarantine-only` to fetch and scan without review, or stop; do not change review settings without asking.
+
 ```sh
 skigard add SOURCE
 ```
@@ -30,5 +32,5 @@ Check the state any time: `skigard list`, `skigard status`, `skigard show NAME`.
 ## Notes
 
 - An agent cannot lower the user's threshold or switch to a weaker mode. It may pass `--no-install` and run `config set install_on_add false`; putting it back to `true` is human-only.
-- `auto_review` sends the skill to a model provider. It is on by default; do not turn it off or on without asking.
+- `auto_review` sends the skill to a model provider. It is on by default; do not turn it off or on without asking, and get consent before an add that would review.
 - Before adding from an unknown source, `skigard add SOURCE --quarantine-only` then `skigard scan NAME --all` lets the user look first.

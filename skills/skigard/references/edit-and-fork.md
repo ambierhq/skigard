@@ -12,6 +12,8 @@ This keeps a remote skill's source and original upstream hash, invalidates the o
 
 ## Edit an approved skill
 
+Before `adopt`, check `skigard config get` and obtain the user's consent if `auto_review` or `--review` would send the skill to a model provider. Do not change review settings without asking.
+
 Never edit `~/.config/skigard/skills/NAME`. Installs are symlinks into it, so an unreviewed change would be live everywhere, and the lock hash would no longer match.
 
 ```sh
@@ -27,6 +29,8 @@ If `adopt` holds it: the user runs `skigard approve NAME`. It is then recorded a
 `skigard reject NAME` discards the working copy. `adopt` says "no changes" when nothing differs.
 
 ## When upstream changes
+
+Before `update`, check `auto_review` and obtain consent if a review would send skill contents to a model provider.
 
 ```sh
 skigard update NAME        # new upstream goes to quarantine, never approved over your edits

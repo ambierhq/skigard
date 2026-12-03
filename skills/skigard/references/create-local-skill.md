@@ -28,6 +28,8 @@ Instructions for the agent.
 
 ## 2. Add it
 
+Check `skigard config get` first. If `auto_review` is on or `--review` is requested, explain that the local skill contents may be sent to a reviewer model provider and obtain the user's consent before adding. Without consent, `--quarantine-only` fetches and scans without review. Do not change review settings without asking.
+
 ```sh
 skigard add ./my-skill
 ```
@@ -35,6 +37,8 @@ skigard add ./my-skill
 Auto mode and a good score: installed. Otherwise it waits in quarantine for `skigard approve my-skill` (human).
 
 ## 3. Change it later
+
+Before `adopt` or re-adding, check `auto_review` and obtain consent if a review would send the skill to a model provider, as above.
 
 ```sh
 skigard edit my-skill      # working copy in quarantine

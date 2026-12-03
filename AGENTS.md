@@ -42,8 +42,8 @@ Run `mise run check` and `mise run e2e` before finishing any change.
 - **Score and threshold.** `scan.Score` is pure and has a table test. It returns the number, the tier and the reasons; the reviewer can
   only lower it. A scanner `block` and a reviewer `fail` are hard stops that no threshold can install. Changing the formula bumps
   `ScoreVersion`. The score is always printed with its reasons, never alone. `settings.mode`/`threshold`/`auto_review` are validated on load;
-  `auto_review` defaults to false because review sends the skill to a model provider.
-- **Never execute anything from a skill**, and never invoke `git`. Skill content goes to a reviewer on stdin only,
+  `auto_review` defaults to true; review sends the skill to a model provider, so agents must ask for consent before triggering it.
+- **Never execute anything from a skill**. Skill content goes to a reviewer on stdin only,
   never in argv.
 - **The reviewer can only raise concern**, never lower a scanner finding or raise the score.
 - All untrusted text printed to a terminal goes through `util.Clean`; evidence goes through `util.MaskSecrets`.
